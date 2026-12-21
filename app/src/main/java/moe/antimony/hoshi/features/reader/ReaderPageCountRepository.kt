@@ -18,6 +18,7 @@ import moe.antimony.hoshi.di.CacheDir
 import moe.antimony.hoshi.di.IoDispatcher
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.content.ContentLanguageProfile
+import moe.antimony.hoshi.features.reader.furigana.ChapterFuriganaCache
 
 /** Rebuildable device-local layout data, deliberately outside book sidecars. */
 @Singleton
@@ -104,8 +105,13 @@ internal fun readerPageCountKey(
     contentLanguage: ContentLanguageProfile,
     renderer: String?,
     systemVersion: String,
-): String = pageCountDigest(listOf("reader-pages-v6", content, geometry, cssSize, density,
-    font.copy(revision = 0), fontFingerprint, contentLanguage.id, renderer, systemVersion).joinToString("\n"))
+): String {
+    val version = if (geometry.autoFuriganaEnabled && contentLanguage.id == ContentLanguageProfile.JapaneseLanguageId) {
+        "reader-pages-v7:${ChapterFuriganaCache.ALGORITHM_VERSION}"
+    } else "reader-pages-v6"
+    return pageCountDigest(listOf(version, content, geometry, cssSize, density,
+        font.copy(revision = 0), fontFingerprint, contentLanguage.id, renderer, systemVersion).joinToString("\n"))
+}
 
 internal fun pageCountDigest(value: String): String = MessageDigest.getInstance("SHA-256").apply { add(value) }.hex()
 private fun MessageDigest.add(value: String) { update(value.toByteArray()); update(0.toByte()) }

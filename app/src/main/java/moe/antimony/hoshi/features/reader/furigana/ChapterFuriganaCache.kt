@@ -5,6 +5,11 @@ import java.util.concurrent.ExecutionException
 
 /** Per open book. Never hold the lock during parsing, tokenization or a join. */
 internal class ChapterFuriganaCache(private val maxBytes: Int = 4 * 1024 * 1024) {
+    companion object {
+        // Shared by generated chapters and persisted page boundaries.
+        const val ALGORITHM_VERSION = "furigana-v2"
+    }
+
     private val recent = LinkedHashMap<String, ByteArray>(8, 0.75f, true)
     private val pending = mutableMapOf<String, CompletableFuture<ByteArray>>()
     private var size = 0

@@ -8,8 +8,8 @@ import javax.inject.Singleton
 internal class KuromojiTokenizer @Inject constructor() {
     private val tokenizer by lazy { Tokenizer() }
 
-    fun readings(text: String): List<RubySpan> = tokenizer.tokenize(text).mapNotNull { token ->
-        if (!token.isKnown || !text.startsWith(token.surface, token.position)) null
+    fun readings(text: String): List<RubySpan> = tokenizer.tokenize(text).flatMap { token ->
+        if (!token.isKnown || !text.startsWith(token.surface, token.position)) emptyList()
         else splitOkurigana(token.surface, token.reading, token.position)
     }
 }

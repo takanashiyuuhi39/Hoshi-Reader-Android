@@ -32,6 +32,21 @@ class ReaderPageCountRepositoryTest {
         assertNull(repository.load("book", currentKey, book))
     }
 
+    @Test fun oldWholeStemPagesAreInvalidatedOnlyForAutomaticJapaneseReadings() {
+        val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
+        val size = IntSize(384, 801)
+        for (language in listOf(ContentLanguageProfile.Japanese, ContentLanguageProfile.Chinese)) {
+            for (enabled in listOf(false, true)) {
+                val geometry = ReaderSettings(autoFuriganaEnabled = enabled).readerContentReloadKey()
+                val legacy = pageCountDigest(listOf("reader-pages-v6", "content", geometry, size, 3f,
+                    font.copy(revision = 0), "font-bytes", language.id, "webview", "system").joinToString("\n"))
+                val current = readerPageCountKey("content", geometry, size, 3f, font,
+                    "font-bytes", language, "webview", "system")
+                assertEquals(enabled && language == ContentLanguageProfile.Japanese, legacy != current)
+            }
+        }
+    }
+
     @Test fun paragraphCenteringSeparatesPageCounts() {
         val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
         fun key(center: Boolean) = readerPageCountKey("content",

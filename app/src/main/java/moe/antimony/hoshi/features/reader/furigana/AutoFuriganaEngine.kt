@@ -15,7 +15,7 @@ internal class AutoFuriganaEngine(
     fun render(path: String, data: ByteArray, xhtml: Boolean, measurement: Boolean): ByteArray? {
         return try {
             val digest = MessageDigest.getInstance("SHA-256").digest(data).toString(Charsets.ISO_8859_1)
-            cache.get("$path:$xhtml:$digest", measurement) {
+            cache.get("${ChapterFuriganaCache.ALGORITHM_VERSION}:$path:$xhtml:$digest", measurement) {
                 val source = data.decodeToString(throwOnInvalidSequence = true)
                 val result = injector.inject(source, xhtml)
                 if (result === source) data else result.encodeToByteArray()
