@@ -79,6 +79,24 @@ jobs:
       - name: Restore Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore optional debug signing key
+        shell: bash
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ]]; then
+            exit 0
+          fi
+          umask 077
+          mkdir -p "$HOME/.android"
+          key_file=$(mktemp "$HOME/.android/debug.keystore.XXXXXX")
+          trap 'rm -f "$key_file"' EXIT
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$key_file"
+          unset ANDROID_DEBUG_KEYSTORE_BASE64
+          keytool -list -keystore "$key_file" -storepass android -alias androiddebugkey >/dev/null
+          mv -f "$key_file" "$HOME/.android/debug.keystore"
+
       - name: Test, lint, and assemble debug APK
         shell: bash
         run: |
@@ -89,6 +107,14 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             test lint assembleDebug
+
+      - name: Verify Debug APK and print signing certificate SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/debug/app-debug.apk \
+            | grep -E '^Signer #1 certificate SHA-256 digest: [[:xdigit:]]{64}$'
 
       - name: Verify packaged IPADIC dictionaries
         run: |
