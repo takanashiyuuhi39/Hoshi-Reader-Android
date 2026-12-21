@@ -2191,6 +2191,34 @@ test('Sasayaki includes ruby base punctuation without reading annotation text or
 });
 
 
+test('automatic ruby preserves raw offsets and only publisher readings enter saved highlights', () => {
+    const body = new TestElement('body');
+    body.appendChild(new TestText('𠮟'));
+    const addRuby = (base, reading) => {
+        const ruby = body.appendChild(new TestElement('ruby'));
+        ruby.appendChild(new TestText(base));
+        ruby.appendChild(new TestElement('rt')).appendChild(new TestText(reading));
+        return ruby;
+    };
+    addRuby('取り戻', 'とりもど').classList.add('hoshi-auto-furigana');
+    const tail = body.appendChild(new TestText('す'));
+    addRuby('本', 'ほん');
+    const { reader, window } = loadReader(body, readerPaginatedUrl, {
+        highlightsScript: fs.readFileSync(new URL('../../main/assets/hoshi-web/reader/highlights.js', import.meta.url), 'utf8'),
+    });
+    reader.buildNodeOffsets();
+    assert.equal(reader.nodeStartRawOffsets.get(tail), 4);
+    assert.equal(reader.nodeStartOffsets.get(tail), 4);
+    const highlights = window.hoshiHighlights;
+    const automatic = highlights.selectionEdit(body, highlights.collectSegments(1, 4));
+    assert.equal(automatic.offset, 1);
+    assert.equal(automatic.text, '取り戻す');
+    assert.equal(automatic.textFurigana, null);
+    const mixed = highlights.selectionEdit(body, highlights.collectSegments(1, 5));
+    assert.equal(mixed.text, '取り戻す本');
+    assert.equal(mixed.textFurigana, '取り戻す本(ほん)');
+});
+
 for (const sourceUrl of [readerPaginatedUrl, readerContinuousUrl]) {
     test(`${sourceUrl.pathname.split('/').pop()} highlights body text when a saved selection starts or ends inside ruby`, () => {
         for (const annotationAtStart of [true, false]) {

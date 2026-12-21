@@ -43,6 +43,29 @@ class ReaderSettingsRepositoryTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
+    @Test fun automaticFuriganaIsOptInPerProfileAndOnlyReloadsPaginatedText() = runBlocking {
+        val profiles = ProfileRepository(tempFolder.newFolder("furigana-profiles"))
+        val defaultId = profiles.state.value.defaultProfileId
+        val other = profiles.createProfile("Other", "ja")
+        profiles.activateGlobal(defaultId)
+        repository(profileRepository = profiles).use { handle ->
+            val original = handle.settings.first()
+            assertFalse(original.autoFuriganaEnabled)
+            handle.update { it.copy(autoFuriganaEnabled = true) }
+            val enabled = handle.settings.first()
+            assertTrue(enabled.autoFuriganaEnabled)
+            assertTrue(enabled.readerContentReloadKey() != original.readerContentReloadKey())
+            assertEquals(original.copy(viewMode = ReaderViewMode.Continuous).readerContentReloadKey(),
+                enabled.copy(viewMode = ReaderViewMode.Continuous).readerContentReloadKey())
+            profiles.activateGlobal(other.id)
+            assertFalse(handle.settings.first().autoFuriganaEnabled)
+        }
+        profiles.activateGlobal(defaultId)
+        repository(profileRepository = profiles, fileName = "furigana-reopened.preferences_pb").use { handle ->
+            assertTrue(handle.settings.first().autoFuriganaEnabled)
+        }
+    }
+
     @Test fun progressScrubberDefaultsOnAndCanBeDisabledPerProfile() = runBlocking {
         val profiles = ProfileRepository(tempFolder.newFolder("scrubber-profiles"))
         val defaultId = profiles.state.value.defaultProfileId

@@ -451,6 +451,8 @@
     <string name="reader_furigana_dimmed">Dimmed</string>
     <string name="reader_furigana_toggle">Toggle</string>
     <string name="reader_furigana_hidden">Hidden</string>
+    <string name="reader_auto_furigana">Generate furigana for Japanese text</string>
+    <string name="reader_auto_furigana_failed">Could not generate furigana</string>
     <string name="reader_appearance_hide_furigana">Hide Furigana</string>
     <string name="reader_appearance_mode" comment="Reader appearance setting label, intentionally matching dictionary mode.">Mode</string>
     <string name="reader_appearance_paginated">Paginated</string>

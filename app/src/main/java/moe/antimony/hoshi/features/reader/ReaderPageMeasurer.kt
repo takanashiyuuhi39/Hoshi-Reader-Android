@@ -14,12 +14,15 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
 import moe.antimony.hoshi.ui.theme.HoshiWebView
 import moe.antimony.hoshi.webview.applyHoshiWebViewSecurityDefaults
 
@@ -31,9 +34,11 @@ internal class ReaderPageMeasurer(
     assets: ReaderWebAssets,
     fontFileForRequest: (String) -> File?,
     private val scheduler: ReaderPageMeasurementScheduler? = null,
+    private val autoFurigana: AutoFuriganaEngine? = null,
     private val setupScript: (String, ReaderPageMeasurementResources) -> String,
 ) {
-    private val measurementResources = ReaderPageMeasurementResources(book, fontFileForRequest)
+    private val measurementResources = ReaderPageMeasurementResources(book, autoFurigana, fontFileForRequest)
+    @Volatile private var prepared: Pair<String, ReaderWebResource>? = null
     @Volatile private var token: String? = null
     private var url: String? = null
     private var pending: CompletableDeferred<List<Int>>? = null
@@ -63,8 +68,11 @@ internal class ReaderPageMeasurer(
             }
         }, "HoshiReaderPages")
         webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                measurementResources.resourceForUrl(request.url.toString())?.toWebResourceResponse()
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val value = request.url.toString()
+                val chapter = prepared?.takeIf { it.first == value }?.second
+                return (chapter ?: measurementResources.resourceForUrl(value))?.toWebResourceResponse()
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
@@ -94,11 +102,21 @@ internal class ReaderPageMeasurer(
     suspend fun measure(spineIndex: Int): List<Int> {
         scheduler?.awaitIdle()
         check(!closed && pending == null)
+        val chapterUrl = measurementResources.url("/epub/${book.chapters[spineIndex].href}")
+        if (autoFurigana != null) {
+            // Keep speculative tokenization off WebView's request threads. Foreground
+            // restores cancel this job and user activity delays the subsequent layout.
+            val resource = withContext(Dispatchers.IO) { measurementResources.resourceForUrl(chapterUrl) }
+            if (resource == null || resource.statusCode != 200) throw IOException("Cannot prepare spine $spineIndex")
+            scheduler?.awaitIdle()
+            check(!closed)
+            prepared = chapterUrl to resource
+        }
         val result = CompletableDeferred<List<Int>>()
         pending = result
         token = UUID.randomUUID().toString()
         setupIssued = false
-        url = measurementResources.url("/epub/${book.chapters[spineIndex].href}")
+        url = chapterUrl
         // Same layout dimensions as the visible Reader, even before the next parent traversal.
         webView.measure(android.view.View.MeasureSpec.makeMeasureSpec(host.width, android.view.View.MeasureSpec.EXACTLY),
             android.view.View.MeasureSpec.makeMeasureSpec(host.height, android.view.View.MeasureSpec.EXACTLY))
@@ -111,12 +129,13 @@ internal class ReaderPageMeasurer(
         catch (timeout: TimeoutCancellationException) {
             coroutineContext.ensureActive()
             throw IOException("Timed out measuring spine $spineIndex", timeout)
-        } finally { pending = null; token = null }
+        } finally { pending = null; token = null; prepared = null }
     }
 
     fun close() {
         if (closed) return
         closed = true
+        prepared = null
         token = null
         pending?.cancel()
         preparation?.removeReaderPreparationScript()

@@ -4,10 +4,15 @@ import java.io.File
 import java.net.URI
 import java.util.UUID
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
 
 /** URLs belong to this immutable book/font measurement snapshot, never another layout. */
-internal class ReaderPageMeasurementResources(book: EpubBook, fontFileForRequest: (String) -> File?) {
-    private val bridge = ReaderWebResourceBridge(book, fontFileForRequest)
+internal class ReaderPageMeasurementResources(
+    book: EpubBook,
+    autoFurigana: AutoFuriganaEngine? = null,
+    fontFileForRequest: (String) -> File?,
+) {
+    private val bridge = ReaderWebResourceBridge(book, fontFileForRequest, autoFurigana, measurement = true)
     private val prefix = "/reader-pages/${UUID.randomUUID()}"
 
     fun url(path: String): String = URI("https", "appassets.androidplatform.net", prefix + path, null, null).toASCIIString()

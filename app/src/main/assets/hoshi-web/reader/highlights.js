@@ -96,7 +96,8 @@ window.hoshiHighlights = {
   readingForNode: function(node) {
     var base = node;
     var ruby = node.parentElement && node.parentElement.closest('ruby');
-    if (!ruby) return null;
+    // Only publisher readings belong in saved and synced annotations.
+    if (!ruby || ruby.classList.contains('hoshi-auto-furigana')) return null;
     while (base && base.parentNode !== ruby) base = base.parentNode;
     for (var next = base && base.nextSibling; next; next = next.nextSibling) {
       if (next.nodeType === Node.ELEMENT_NODE && next.matches('rt')) return next;

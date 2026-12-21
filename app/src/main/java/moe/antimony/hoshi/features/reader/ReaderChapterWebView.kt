@@ -63,6 +63,7 @@ import kotlin.math.roundToInt
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
 import moe.antimony.hoshi.epub.HighlightColor
 import moe.antimony.hoshi.features.dictionary.DictionarySettings
 import moe.antimony.hoshi.features.dictionary.openPopupExternalLink
@@ -119,6 +120,7 @@ internal fun ChapterWebView(
     readerPopupFrames: List<ReaderLookupPopupFramePayload>,
     fontManager: ReaderFontManager,
     documentCache: ReaderBookDocumentCache? = null,
+    autoFurigana: AutoFuriganaEngine? = null,
     chromeBackdrop: () -> ReaderChromeBackdrop,
     systemDark: Boolean,
     onBeforeRestoreVisible: (WebView) -> ReaderRestoreBeforeVisibleAction? = { null },
@@ -365,7 +367,7 @@ internal fun ChapterWebView(
                 } ?: return@bind null
                 ReaderChapterPreview(
                     host, target, "https://appassets.androidplatform.net/epub/${book.chapters[target.index].href}",
-                    readerWebAssets, ReaderWebResourceBridge(book, fontManager),
+                    readerWebAssets, ReaderWebResourceBridge(book, fontManager, autoFurigana = autoFurigana),
                     setupScript = { token -> setupScript(target, token) },
                     onRendererGone = host::onPreviewRendererGone,
                 )
@@ -510,7 +512,7 @@ internal fun ChapterWebView(
                 webView.hideForReaderRestore()
                 webView.webViewClient = EpubWebViewClient(
                     book = book,
-                    resources = ReaderWebResourceBridge(book, fontManager, documentCache),
+                    resources = ReaderWebResourceBridge(book, fontManager, documentCache, autoFurigana),
                     onInternalLink = onInternalLink,
                     popupResourceHandler = { currentReaderPopupResourceHandler.value },
                     onRendererTerminated = handleRendererTerminated,

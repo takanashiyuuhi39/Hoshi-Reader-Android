@@ -6,6 +6,7 @@ name: Android CI
   push:
     branches:
       - main
+      - feat/auto-furigana
   workflow_dispatch:
 
 permissions:
@@ -84,9 +85,30 @@ jobs:
           python3 -m pip install -r tools/tests/requirements.txt
           python3 -m unittest discover -s tools/tests -p 'test_*.py'
           python3 tools/build-transcription-audio.py --check
+          node --test app/src/test/js/*.test.mjs
           ./gradlew --no-daemon --stacktrace \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             test lint assembleDebug
+
+      - name: Verify packaged IPADIC dictionaries
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
+              for name in ("characterDefinitions", "connectionCosts", "doubleArrayTrie",
+                           "tokenInfoDictionary", "tokenInfoFeaturesMap", "tokenInfoPartOfSpeechMap",
+                           "tokenInfoTargetMap", "unknownDictionary"):
+                  assert apk.getinfo(f"com/atilika/kuromoji/ipadic/{name}.bin").file_size > 0
+          PY
+
+      - name: Upload Debug APK
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/auto-furigana')
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload failure reports
         if: failure()

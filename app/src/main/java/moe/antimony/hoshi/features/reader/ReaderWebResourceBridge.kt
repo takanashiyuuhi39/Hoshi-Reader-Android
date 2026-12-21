@@ -7,6 +7,7 @@ import java.net.URI
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
 
 internal data class ReaderWebResource(
     val mediaType: String,
@@ -42,14 +43,24 @@ internal class ReaderWebResourceBridge private constructor(
     private val book: EpubBook,
     private val fontFileForRequest: (String) -> File?,
     private val documentCache: ReaderBookDocumentCache?,
+    private val autoFurigana: AutoFuriganaEngine?,
+    private val measurement: Boolean,
 ) {
-    constructor(book: EpubBook, fontFileForRequest: (String) -> File?) : this(book, fontFileForRequest, null)
+    constructor(book: EpubBook, fontFileForRequest: (String) -> File?) : this(book, fontFileForRequest, null, null, false)
+
+    constructor(
+        book: EpubBook,
+        fontFileForRequest: (String) -> File?,
+        autoFurigana: AutoFuriganaEngine?,
+        measurement: Boolean,
+    ) : this(book, fontFileForRequest, null, autoFurigana, measurement)
 
     constructor(
         book: EpubBook,
         fontManager: ReaderFontManager,
         documentCache: ReaderBookDocumentCache? = null,
-    ) : this(book, fontManager::fontFileForRequest, documentCache)
+        autoFurigana: AutoFuriganaEngine? = null,
+    ) : this(book, fontManager::fontFileForRequest, documentCache, autoFurigana, false)
 
     private val wholeBook by lazy { documentCache?.document(book) ?: book.buildReaderBookDocument() }
 
@@ -112,7 +123,11 @@ internal class ReaderWebResourceBridge private constructor(
         val rawData = book.readResource(path) ?: return null
         val normalizedMediaType = mediaType.substringBefore(';').trim()
         val data = if (normalizedMediaType.isReaderHtmlMediaType()) {
-            rawData.normalizeLeadingXmlDeclaration()
+            val source = rawData.normalizeLeadingXmlDeclaration()
+            if (autoFurigana != null && book.chapters.any { it.href == path }) {
+                autoFurigana.render(path, source, normalizedMediaType.equals("application/xhtml+xml", true), measurement)
+                    ?: return ReaderWebResource.notFound()
+            } else source
         } else {
             sanitizeReaderResource(mediaType, rawData)
         }

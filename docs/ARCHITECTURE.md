@@ -809,6 +809,11 @@ and copying an asset snapshot creates independent template caches.
 - `ReaderContentStyles` owns root viewport sizing in both modes, clearing
   publisher `max-width`/`max-height` on `html` and `body` while retaining
   descendant size limits and the continuous body's reader-configured insets.
+- For Japanese paginated and paragraph reading, optional automatic furigana
+  runs in the chapter resource interceptor before WebView builds text indexes.
+  `features/reader/furigana` owns the tokenizer and per-book cache shared by
+  foreground, preview and idle page measurement. Preserve original text offsets,
+  publisher ruby and EPUB bytes. Generated readings stay out of saved highlights.
 - Continuous mode loads one book-scoped document at `/reader-book/index.html`.
   `ReaderBookDocument` assembles the spine with a section per chapter and
   `ReaderBookStyles` scopes publisher styles and resolves EPUB resources.

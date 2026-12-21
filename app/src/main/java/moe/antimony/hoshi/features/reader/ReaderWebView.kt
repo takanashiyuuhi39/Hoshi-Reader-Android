@@ -81,6 +81,10 @@ import moe.antimony.hoshi.ui.withErrorDetails
 import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.BookEntry
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
+import moe.antimony.hoshi.features.reader.furigana.FuriganaHtmlInjector
+import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
+import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.epub.HighlightColor
 import moe.antimony.hoshi.epub.ReadingSessions
 import moe.antimony.hoshi.epub.ReaderHighlight
@@ -310,6 +314,15 @@ fun ReaderWebView(
         }
     }
     val effectiveSettings = stateHolder.effectiveSettings
+    val autoFurigana = if (effectiveSettings.autoFuriganaEnabled &&
+        effectiveSettings.viewMode == ReaderViewMode.Paginated && contentLanguageProfile == ContentLanguageProfile.Japanese
+    ) {
+        remember(book, appContainer) {
+            AutoFuriganaEngine(FuriganaHtmlInjector(appContainer.kuromoji::readings)) { error ->
+                ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.reader_auto_furigana_failed), error)
+            }
+        }
+    } else null
     val readerPosition = stateHolder.readerPosition
     val paragraphMode = effectiveSettings.viewMode == ReaderViewMode.Paginated && effectiveSettings.paragraphMode
     val continuousBook = effectiveSettings.viewMode == ReaderViewMode.Continuous
@@ -2229,7 +2242,7 @@ fun ReaderWebView(
                 contentLanguage = contentLanguageProfile, fontManager = fontManager,
                 repository = appContainer.readerPageCountRepository, bookRepository = bookRepository,
                 onCountsChanged = { pageCounts = it }, modifier = Modifier.fillMaxSize(),
-                scheduler = pageMeasurementScheduler,
+                scheduler = pageMeasurementScheduler, autoFurigana = autoFurigana,
             )
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val readerLookupPopupViewport = ReaderLookupPopupViewport(
@@ -2392,6 +2405,7 @@ fun ReaderWebView(
                             readerPopupResourceHandler = readerPopupResourceHandler,
                             readerPopupFrames = readerLookupPopupPayloads,
                             fontManager = fontManager,
+                            autoFurigana = autoFurigana,
                             documentCache = if (effectiveSettings.viewMode == ReaderViewMode.Continuous) appContainer.readerBookDocumentCache else null,
                             chromeBackdrop = {
                                 readerBackdrop.copy(

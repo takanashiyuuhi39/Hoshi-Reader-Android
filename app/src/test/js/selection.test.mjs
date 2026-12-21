@@ -1197,6 +1197,23 @@ for (const language of ['zh', 'ko']) {
     });
 }
 
+test('Japanese lookup crosses an automatic ruby boundary without scanning the reading', () => {
+    const { document, selection, textNode } = loadSelection('取り戻');
+    const reading = { nodeType: 3, textContent: 'とりもど',
+        parentElement: { closest: selector => selector === 'rt, rp' ? {} : null } };
+    const ending = { nodeType: 3, textContent: 'す', parentElement: textNode.parentElement };
+    document.createTreeWalker = (root, type, filter) =>
+        treeWalker([textNode, reading, ending].filter(node => filter.acceptNode(node) === 1));
+    document.pointElement = hitElement([]);
+    selection.configure({ language: 'ja' });
+    selection.getCharacterAtPoint = () => ({ node: textNode, offset: 0 });
+    selection.clearSelection = () => {};
+    let payload;
+    selection.postTextSelected = data => { payload = data; };
+    assert.equal(selection.selectText(1, 1, 80), '取り戻す');
+    assert.equal(payload.sentence, '取り戻す');
+});
+
 test('whole-book lookup uses the tapped section for source offset, scan and sentence context', () => {
     const { document, selection, textNode, window } = loadSelection('東京');
     const section = { dataset: { hoshiChapter: '3' } };

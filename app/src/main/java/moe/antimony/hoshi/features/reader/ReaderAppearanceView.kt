@@ -227,6 +227,13 @@ private fun ReaderAppearanceContent(
                                 onSettingsChange { current -> current.copy(verticalWriting = index == 0) }
                             },
                         )
+                        if (settings.viewMode == ReaderViewMode.Paginated) {
+                            SettingsSwitchRow(
+                                label = stringResource(R.string.reader_auto_furigana),
+                                checked = settings.autoFuriganaEnabled,
+                                onCheckedChange = { checked -> onSettingsChange { it.copy(autoFuriganaEnabled = checked) } },
+                            )
+                        }
                         SettingsMenuRow(
                             label = stringResource(R.string.reader_appearance_hide_furigana),
                             value = stringResource(settings.furiganaMode.labelResId),

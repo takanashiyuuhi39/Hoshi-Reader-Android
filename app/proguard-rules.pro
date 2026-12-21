@@ -23,6 +23,10 @@
 # JNI looks up these bridge classes and constructors by their JVM names.
 -keep class de.manhhao.hoshi.** { *; }
 
+# Kuromoji resolves its bundled .bin dictionaries relative to the tokenizer class.
+-keep class com.atilika.kuromoji.** { *; }
+-keepdirectories com/atilika/kuromoji/ipadic
+
 # Keep JavaScript interfaces exposed to WebView content.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

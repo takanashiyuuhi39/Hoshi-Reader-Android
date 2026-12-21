@@ -98,6 +98,7 @@ data class ReaderSettings(
     val selectedFontVariantId: String? = null,
     val fontVariantSelections: Map<String, String> = emptyMap(),
     val fontSize: Int = 22,
+    val autoFuriganaEnabled: Boolean = false,
     val furiganaMode: FuriganaMode = FuriganaMode.Off,
     val viewMode: ReaderViewMode = ReaderViewMode.Paginated,
     val disablePageSwipes: Boolean = false,

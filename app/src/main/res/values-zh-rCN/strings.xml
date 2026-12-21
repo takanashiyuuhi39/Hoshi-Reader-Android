@@ -439,6 +439,8 @@
     <string name="reader_furigana_dimmed">淡化</string>
     <string name="reader_furigana_toggle">点击显示</string>
     <string name="reader_furigana_hidden">隐藏</string>
+    <string name="reader_auto_furigana">为日文自动生成振假名</string>
+    <string name="reader_auto_furigana_failed">无法生成振假名</string>
     <string name="reader_appearance_hide_furigana">隐藏振假名</string>
     <string name="reader_appearance_mode" comment="Reader appearance setting label, intentionally matching dictionary mode.">模式</string>
     <string name="reader_appearance_paginated">分页</string>

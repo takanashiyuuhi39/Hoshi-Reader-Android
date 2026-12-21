@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.BookRepository
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
 import kotlin.math.roundToInt
 
 /** The empty host is cheap; no measurement WebView is created on a cache hit. */
@@ -39,6 +40,7 @@ internal fun ReaderPageCounter(
     bookRepository: BookRepository,
     onCountsChanged: (ReaderPageCounts) -> Unit,
     modifier: Modifier = Modifier,
+    autoFurigana: AutoFuriganaEngine? = null,
     scheduler: ReaderPageMeasurementScheduler = remember(book) { ReaderPageMeasurementScheduler() },
 ) {
     SideEffect { scheduler.setReaderReady(readerReady) }
@@ -97,7 +99,7 @@ internal fun ReaderPageCounter(
                             scheduler.awaitIdle()
                             scheduler.onRestoreStarted = cancelForRestore
                             val assets = ReaderWebAssets.load(context)
-                            ReaderPageMeasurer(parent, book, assets, fontManager::fontFileForRequest, scheduler) { token, resources ->
+                            ReaderPageMeasurer(parent, book, assets, fontManager::fontFileForRequest, scheduler, autoFurigana) { token, resources ->
                                 val measurementFont = resources.font(font)
                                 readerSetupScript(0.0, null, settings.copy(textAnimation = false), measurementFont?.faces?.firstOrNull()?.url,
                                     measurementFont, false, false, contentLanguage, cssSize, 0L, 0L, null, null, token, assets, measurementOnly = true)

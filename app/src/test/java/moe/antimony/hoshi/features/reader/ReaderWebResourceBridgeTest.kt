@@ -4,6 +4,10 @@ import java.io.File
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.epub.EpubChapter
 import moe.antimony.hoshi.epub.EpubResource
+import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
+import moe.antimony.hoshi.features.reader.furigana.FuriganaHtmlInjector
+import moe.antimony.hoshi.features.reader.furigana.RubySpan
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -15,6 +19,30 @@ import org.junit.rules.TemporaryFolder
 class ReaderWebResourceBridgeTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
+
+    @Test fun visibleAndMeasuredSpineShareRubyWithoutChangingBookOrAuxiliaryHtml() {
+        val source = "<html><body>茶</body></html>"
+        val media = "application/xhtml+xml"
+        val resource = EpubResource(media, source.encodeToByteArray())
+        val book = EpubBook("fixture", chapters = listOf(EpubChapter("a", "a.xhtml", media, source)),
+            resources = mapOf("a.xhtml" to resource, "other.xhtml" to resource))
+        var calls = 0
+        val engine = AutoFuriganaEngine(FuriganaHtmlInjector {
+            calls++
+            listOf(RubySpan(0, 1, "ちゃ"))
+        }) { throw it }
+        val visible = ReaderWebResourceBridge(book, { null }, engine, measurement = false)
+        val pages = ReaderPageMeasurementResources(book, engine) { null }
+        val base = "https://appassets.androidplatform.net/epub/"
+        val html = visible.resourceForUrl(base + "a.xhtml")!!.data.decodeToString()
+        assertTrue(html.contains("hoshi-auto-furigana"))
+        assertEquals(html, pages.resourceForUrl(pages.url("/epub/a.xhtml"))!!.data.decodeToString())
+        assertEquals(source, visible.resourceForUrl(base + "other.xhtml")!!.data.decodeToString())
+        assertEquals(source, ReaderWebResourceBridge(book) { null }.resourceForUrl(base + "a.xhtml")!!.data.decodeToString())
+        assertEquals(source, book.readResource("a.xhtml")!!.decodeToString())
+        assertFalse(visible.resourceForUrl(READER_BOOK_URL)!!.data.decodeToString().contains("hoshi-auto-furigana"))
+        assertEquals(1, calls)
+    }
 
     @Test fun servesBookWideImageReferencesWithoutChangingChapterMarkup() {
         val html = "<html><body><img src='images/divider.jpg'/><img src='images/art.jpg'/></body></html>"
