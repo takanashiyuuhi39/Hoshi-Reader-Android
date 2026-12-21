@@ -112,9 +112,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
-            app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E '^Signer #1 certificate SHA-256 digest: [[:xdigit:]]{64}$'
+          # Hash the signer's DER certificate independently of apksigner's text formatting.
+          fingerprint=$(
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs --print-certs-pem \
+              app/build/outputs/apk/debug/app-debug.apk \
+              | openssl x509 -outform DER | sha256sum | cut -d ' ' -f 1
+          )
+          echo "Debug APK certificate SHA-256: $fingerprint"
 
       - name: Verify packaged IPADIC dictionaries
         run: |
