@@ -1,6 +1,13 @@
 > [!NOTE]
-> **Hoshi Yomi** · Japanese auto-furigana and reading corrections for EPUBs. Based on [HuangAntimony/Hoshi-Reader-Android](https://github.com/HuangAntimony/Hoshi-Reader-Android) v1.6.0 under GPL-3.0.
-> [特色功能与使用指南](docs/AUTO_FURIGANA.md) · [Hoshi Yomi Releases](https://github.com/takanashiyuuhi39/Hoshi-Reader-Android/releases)
+> **Hoshi Yomi** 是基于 [HuangAntimony/Hoshi-Reader-Android](https://github.com/HuangAntimony/Hoshi-Reader-Android) v1.6.0 的独立个人衍生版，支持日语 EPUB 自动振假名和手动纠音，延续 [GPL-3.0](LICENSE) 协议。
+>
+> **下载安装** · 点击仓库右侧的 [Releases](https://github.com/takanashiyuuhi39/Hoshi-Reader-Android/releases/latest)，下载最新版本的 APK 并安装。[查看使用指南](docs/AUTO_FURIGANA.md)
+>
+> **衍生版相关问题请在[本仓库 Issues](https://github.com/takanashiyuuhi39/Hoshi-Reader-Android/issues) 反馈，请勿提交到上游原仓库。**
+
+<p align="center">
+  <img src="docs/images/furigana/reading.jpg" width="280" alt="Hoshi Yomi 竖排阅读页，淡蓝色振假名标在正文右侧">
+</p>
 
 <div align="center">
 
