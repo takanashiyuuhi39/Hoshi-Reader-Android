@@ -153,9 +153,9 @@ internal fun ReaderAppearanceSheet(
 
 @Composable
 private fun ReaderAppearanceContent(
-    bookId: String? = null,
     settings: ReaderSettings,
     modifier: Modifier = Modifier,
+    bookId: String? = null,
     progressDisplay: ReaderProgressDisplay = ReaderProgressDisplay.characters(),
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     sasayakiSettings: SasayakiSettings,
