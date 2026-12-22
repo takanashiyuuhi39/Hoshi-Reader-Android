@@ -43,7 +43,7 @@ class ReaderSettingsRepositoryTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    @Test fun automaticFuriganaIsOptInPerProfileAndOnlyReloadsPaginatedText() = runBlocking {
+    @Test fun automaticFuriganaIsOptInPerProfileAndOnlyReloadsPaginatedDocuments() = runBlocking {
         val profiles = ProfileRepository(tempFolder.newFolder("furigana-profiles"))
         val defaultId = profiles.state.value.defaultProfileId
         val other = profiles.createProfile("Other", "ja")
@@ -54,9 +54,11 @@ class ReaderSettingsRepositoryTest {
             handle.update { it.copy(autoFuriganaEnabled = true) }
             val enabled = handle.settings.first()
             assertTrue(enabled.autoFuriganaEnabled)
-            assertTrue(enabled.readerContentReloadKey() != original.readerContentReloadKey())
-            assertEquals(original.copy(viewMode = ReaderViewMode.Continuous).readerContentReloadKey(),
-                enabled.copy(viewMode = ReaderViewMode.Continuous).readerContentReloadKey())
+            assertTrue(enabled.documentReloadKey() != original.documentReloadKey())
+            val scrolling = original.copy(viewMode = ReaderViewMode.Continuous)
+            val annotated = enabled.copy(viewMode = ReaderViewMode.Continuous)
+            assertTrue(scrolling.readerContentReloadKey() != annotated.readerContentReloadKey())
+            assertEquals(scrolling.documentReloadKey(), annotated.documentReloadKey())
             profiles.activateGlobal(other.id)
             assertFalse(handle.settings.first().autoFuriganaEnabled)
         }
