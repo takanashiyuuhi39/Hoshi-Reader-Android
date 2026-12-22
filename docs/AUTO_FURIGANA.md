@@ -4,7 +4,7 @@ Hoshi Yomi 基于 [HuangAntimony/Hoshi-Reader-Android](https://github.com/HuangA
 
 ## 安装与首次阅读
 
-1. 在 [Releases](https://github.com/takanashiyuuhi39/Hoshi-Reader-Android/releases) 有版本发布后，下载对应的 `Hoshi-Yomi-…-debug.apk`，可用同名 `.sha256` 核对文件。发布前可从本分支 Android CI 的 `app-debug` 构件获取测试版。
+1. 从 [Releases](https://github.com/takanashiyuuhi39/Hoshi-Reader-Android/releases) 下载 `Hoshi-Yomi-…-debug.apk` 和对应的 `.apk.sha256` 文件，核对 SHA-256 后安装。
 2. 安装后打开 **Hoshi Yomi**。调试包名为 `moe.antimony.hoshi.debug`，可与官方正式版并存，书库与设置各自独立。更新请使用同签名的安装包直接覆盖。遇到签名冲突请先备份书库和修正规则，卸载会清除应用数据。
 3. 导入日文 EPUB，打开 **阅读外观 → 文本 → 为日文自动生成振假名**。内置 Kuromoji 无需联网，原书已有的振假名始终保留。
 4. 需要 Sudachi 时，在 **振假名引擎与辞典** 选择 **下载 Core**（推荐），空间有限可选 Small，也可从本地导入 SudachiDict 的 ZIP 或 DIC。自动模式优先使用 Sudachi 0.8.2 的 Mode C。辞典独立存储，不随 APK 分发。可强制使用 Kuromoji，删除辞典或加载失败时也会回退到它。
@@ -24,6 +24,11 @@ Hoshi Yomi 基于 [HuangAntimony/Hoshi-Reader-Android](https://github.com/HuangA
 
 在 Anki 设置中选择已安装的 AnkiDroid 并授权，或配置可连接的 AnkiConnect 地址。点 **获取牌组和笔记类型**，为卡片格式选择牌组和笔记类型，将单词、释义、例句等内容映射到对应字段，再从查词弹窗制卡。再次获取时会保留仍可用的选择和字段映射。模板被删除后请核对回退的模板及其默认映射。
 
-## 真机截图（待补）
+## 真机截图
 
-预留目录 `docs/images/furigana/`，计划展示引擎选择、横排与竖排注音、单处修正和搜索导航。截图请使用可公开展示的正文并隐藏个人信息。
+点击图片可查看原图。
+
+| 竖排阅读 | 修正假名 | 振假名引擎与辞典 |
+| :---: | :---: | :---: |
+| [![竖排正文旁的自动振假名](images/furigana/reading.jpg)](images/furigana/reading.jpg) | [![为「三時間半」修正读音并选择作用域](images/furigana/override.jpg)](images/furigana/override.jpg) | [![自动优先使用 Sudachi 或强制使用 Kuromoji](images/furigana/engine.jpg)](images/furigana/engine.jpg) |
+| 淡蓝色标出自动生成的读音 | 仅此一处、仅本书或全局生效 | 切换引擎，下载或导入辞典 |

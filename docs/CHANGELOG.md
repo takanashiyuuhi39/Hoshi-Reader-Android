@@ -5,6 +5,8 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+## [v1.6.0-furigana.1] - 2026-12-23
+
 ### Added
 
 - After selecting a book search result, move between matches in the reader, return to where you started or close the controls to keep reading at the match.
@@ -16,7 +18,7 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 ### Changed
 
 - Refreshing Anki decks and note types keeps each card format’s available selections and mappings for fields that still exist.
-- The app appears as **Hoshi Yomi** on the home screen.
+- The app appears as **Hoshi Yomi** on the home screen with a new book and stars icon that also supports themed icons.
 
 ## [v1.6.0] - 2026-12-21
 
