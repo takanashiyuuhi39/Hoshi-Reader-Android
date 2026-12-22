@@ -80,6 +80,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Restore optional debug signing key
+        id: debug_key
         shell: bash
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
@@ -90,12 +91,12 @@ jobs:
           fi
           umask 077
           mkdir -p "$HOME/.android"
-          key_file=$(mktemp "$HOME/.android/debug.keystore.XXXXXX")
-          trap 'rm -f "$key_file"' EXIT
+          key_file="$RUNNER_TEMP/hoshi-ci-debug.keystore"
           printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$key_file"
           unset ANDROID_DEBUG_KEYSTORE_BASE64
-          keytool -list -keystore "$key_file" -storepass android -alias androiddebugkey >/dev/null
-          mv -f "$key_file" "$HOME/.android/debug.keystore"
+          expected=$(keytool -exportcert -keystore "$key_file" -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)
+          install -m 600 "$key_file" "$HOME/.android/debug.keystore"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
 
       - name: Test, lint, and assemble debug APK
         shell: bash
@@ -108,17 +109,35 @@ jobs:
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             test lint assembleDebug
 
-      - name: Verify Debug APK and print signing certificate SHA-256
+      - name: Sign and verify Debug APK
         shell: bash
+        env:
+          EXPECTED_SHA256: ${{ steps.debug_key.outputs.expected }}
         run: |
           set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          signer="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          # Gradle can generate a different debug key. Sign the distributed APK explicitly.
+          if [[ -n "$EXPECTED_SHA256" ]]; then
+            "$signer" sign --ks "$RUNNER_TEMP/hoshi-ci-debug.keystore" \
+              --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+              --v4-signing-enabled false --out "$RUNNER_TEMP/app-debug.apk" "$apk"
+            mv -f "$RUNNER_TEMP/app-debug.apk" "$apk"
+          fi
           # Hash the signer's DER certificate independently of apksigner's text formatting.
           fingerprint=$(
-            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs --print-certs-pem \
-              app/build/outputs/apk/debug/app-debug.apk \
+            "$signer" verify --print-certs --print-certs-pem "$apk" \
               | openssl x509 -outform DER | sha256sum | cut -d ' ' -f 1
           )
           echo "Debug APK certificate SHA-256: $fingerprint"
+          if [[ -n "$EXPECTED_SHA256" && "$fingerprint" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::Debug APK signing certificate does not match the configured key"
+            exit 1
+          fi
+
+      - name: Clean up debug signing key
+        if: always() && steps.debug_key.outputs.expected != ''
+        run: rm -f "$RUNNER_TEMP/hoshi-ci-debug.keystore" "$HOME/.android/debug.keystore"
 
       - name: Verify packaged IPADIC dictionaries
         run: |
