@@ -811,8 +811,14 @@ and copying an asset snapshot creates independent template caches.
   descendant size limits and the continuous body's reader-configured insets.
 - For Japanese paginated and paragraph reading, optional automatic furigana
   runs in the chapter resource interceptor before WebView builds text indexes.
-  `features/reader/furigana` owns the tokenizer and per-book cache shared by
-  foreground, preview and idle page measurement. Preserve original text offsets,
+  `features/reader/furigana` normalizes counters before kana alignment. Profiles
+  can force built-in Kuromoji or prefer Sudachi Mode C. `SudachiRepository`
+  runs downloads and SAF imports on IO. `SudachiDictManager` validates staged
+  files before atomic replacement of the app-wide `filesDir/furigana/system.dic`.
+  Readers share the mapped dictionary under a read lock, creating a tokenizer
+  per call. Replacement and deletion close the old dictionary under a write lock.
+  Foreground, preview and idle measurement share a per-book chapter cache.
+  Both chapter and page keys include the engine and dictionary digest. Preserve original text offsets,
   publisher ruby and EPUB bytes. Generated readings stay out of saved highlights.
 - Continuous mode loads one book-scoped document at `/reader-book/index.html`.
   `ReaderBookDocument` assembles the spine with a section per chapter and

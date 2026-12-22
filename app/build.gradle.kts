@@ -71,6 +71,8 @@ android {
     // Keep attribution from both Kuromoji jars without touching their packaged dictionaries.
     packaging.resources.merges += setOf("META-INF/CONTRIBUTORS.md", "META-INF/LICENSE.md", "META-INF/NOTICE.md")
 
+    packaging.resources.merges += "META-INF/services/javax.json.spi.JsonProvider"
+
     ndkVersion = "29.0.14206865"
     buildToolsVersion = "37.0.0"
     compileSdk {
@@ -176,6 +178,7 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.jsoup)
     implementation(libs.kuromoji.ipadic)
+    implementation(libs.sudachi)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

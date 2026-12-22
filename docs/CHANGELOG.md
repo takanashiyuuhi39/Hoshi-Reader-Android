@@ -7,7 +7,7 @@ Release notes before v1.3.0 are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md).
 
 ### Added
 
-- In **Appearance → Text**, turn on automatic furigana in Japanese paginated and paragraph reading to see readings above each group of kanji when the kana align unambiguously, while keeping the book’s own readings.
+- In **Appearance → Text**, turn on automatic furigana in Japanese paginated and paragraph reading to add readings for kanji and common counters while preserving the book’s own readings, with a choice of built-in Kuromoji or a downloaded or imported Sudachi dictionary.
 - In **Settings → Advanced → URL Scheme & External Lookup**, choose a profile and where results appear, copy or test the lookup link, and learn how to look up text from other apps.
 - In **Diagnostics**, tap **Copy all** to copy one record and its full saved stack trace, even when the preview is shortened.
 - Diagnostic details and exports show the recorded app and device versions for crashes and runtime errors when available, and the current versions for other process exits.

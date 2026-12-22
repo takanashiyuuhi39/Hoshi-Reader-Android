@@ -5,6 +5,29 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class AutoFuriganaEngineTest {
+    @get:org.junit.Rule val folder = org.junit.rules.TemporaryFolder()
+
+    @Test fun selectionFallbackAndDictionaryCacheIsolation() {
+        val manager = SudachiDictManager(folder.root) { TestDictionary() }
+        val builtin = KuromojiTokenizer()
+        fun engine(hash: String?) = AutoFuriganaEngine.create(builtin, manager, hash) { throw it }
+        fun AutoFuriganaEngine.read(word: String) =
+            requireNotNull(render("a", "<p>$word</p>".toByteArray(), false, false)).decodeToString()
+        manager.install("a".byteInputStream())
+        val auto = engine(manager.state.value.fingerprint)
+        val forced = engine(null)
+        org.junit.Assert.assertTrue(auto.read("茶").contains("<rt>さ</rt>"))
+        org.junit.Assert.assertTrue(forced.read("茶").contains("<rt>ちゃ</rt>"))
+        assertEquals(forced.read("山"), auto.read("山"))
+        org.junit.Assert.assertNull(auto.render("a", "<p>山</p>".toByteArray(), false, true))
+        manager.install("b".byteInputStream())
+        val next = engine(manager.state.value.fingerprint)
+        assertEquals(3, setOf(auto.version, forced.version, next.version).size)
+        manager.delete()
+        assertEquals(forced.read("茶"), next.read("茶"))
+        assertEquals(forced.version, engine(manager.state.value.fingerprint).version)
+    }
+
     @Test fun failedMeasurementDoesNotReturnUnannotatedLayout() {
         val engine = AutoFuriganaEngine(FuriganaHtmlInjector { error("unavailable") }) {}
         org.junit.Assert.assertNull(engine.render("a", "<p>茶</p>".encodeToByteArray(), false, true))

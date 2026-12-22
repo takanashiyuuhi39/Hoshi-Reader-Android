@@ -5,11 +5,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-internal class KuromojiTokenizer @Inject constructor() {
+internal class KuromojiTokenizer @Inject constructor() : JapaneseFuriganaTokenizer {
     private val tokenizer by lazy { Tokenizer() }
 
-    fun readings(text: String): List<RubySpan> = tokenizer.tokenize(text).flatMap { token ->
-        if (!token.isKnown || !text.startsWith(token.surface, token.position)) emptyList()
-        else splitOkurigana(token.surface, token.reading, token.position)
+    override fun tokenize(text: String) = tokenizer.tokenize(text).map { token ->
+        FuriganaToken(token.surface, if (token.isKnown) token.reading else null, token.partOfSpeechLevel1,
+            token.partOfSpeechLevel2 + "," + token.partOfSpeechLevel3, token.position)
     }
 }

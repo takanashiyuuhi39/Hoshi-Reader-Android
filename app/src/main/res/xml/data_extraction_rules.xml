@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path=".drive-downloads" />
+        <exclude domain="file" path="furigana" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path=".drive-downloads" />
+        <exclude domain="file" path="furigana" />
     </device-transfer>
 </data-extraction-rules>

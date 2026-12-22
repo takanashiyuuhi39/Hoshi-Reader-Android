@@ -99,6 +99,8 @@ data class ReaderSettings(
     val fontVariantSelections: Map<String, String> = emptyMap(),
     val fontSize: Int = 22,
     val autoFuriganaEnabled: Boolean = false,
+    val forceKuromoji: Boolean = false,
+    @Transient val sudachiFingerprint: String? = null,
     val furiganaMode: FuriganaMode = FuriganaMode.Off,
     val viewMode: ReaderViewMode = ReaderViewMode.Paginated,
     val disablePageSwipes: Boolean = false,

@@ -67,6 +67,7 @@ import moe.antimony.hoshi.ui.HoshiBlockingProgressOverlay
 import moe.antimony.hoshi.ui.asString
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 import moe.antimony.hoshi.features.settings.SettingsGroup
+import moe.antimony.hoshi.features.reader.furigana.FuriganaControls
 import moe.antimony.hoshi.features.settings.SettingsSwitchRow
 import moe.antimony.hoshi.features.settings.settingsSegment
 import moe.antimony.hoshi.features.settings.SettingsItem
@@ -233,6 +234,11 @@ private fun ReaderAppearanceContent(
                                 checked = settings.autoFuriganaEnabled,
                                 onCheckedChange = { checked -> onSettingsChange { it.copy(autoFuriganaEnabled = checked) } },
                             )
+                            if (settings.autoFuriganaEnabled) {
+                                FuriganaControls(settings.forceKuromoji) { force ->
+                                    onSettingsChange { it.copy(forceKuromoji = force) }
+                                }
+                            }
                         }
                         SettingsMenuRow(
                             label = stringResource(R.string.reader_appearance_hide_furigana),

@@ -440,6 +440,23 @@
     <string name="reader_furigana_toggle">点击显示</string>
     <string name="reader_furigana_hidden">隐藏</string>
     <string name="reader_auto_furigana">为日文自动生成振假名</string>
+    <string name="sudachi_manage">振假名引擎与辞典</string>
+    <string name="sudachi_builtin">Kuromoji（内置）</string>
+    <string name="sudachi_core">Sudachi Core</string>
+    <string name="sudachi_small">Sudachi Small</string>
+    <string name="sudachi_local">Sudachi（本地导入）</string>
+    <string name="sudachi_unavailable">无可用辞典</string>
+    <string name="sudachi_mode">引擎选择</string>
+    <string name="sudachi_force">强制 Kuromoji</string>
+    <string name="sudachi_auto">自动（优先 Sudachi）</string>
+    <string name="sudachi_status">应用共享辞典：%1$s</string>
+    <string name="sudachi_progress">正在下载辞典… %1$d%%</string>
+    <string name="sudachi_busy">正在处理辞典…</string>
+    <string name="sudachi_get_core">下载 Core（73.4 MiB，推荐）</string>
+    <string name="sudachi_get_small">下载 Small（40.5 MiB）</string>
+    <string name="sudachi_import">本地导入 SudachiDict（.zip 或 .dic）</string>
+    <string name="sudachi_delete">删除共享 Sudachi 辞典</string>
+    <string name="sudachi_failed">无法更新 Sudachi 辞典</string>
     <string name="reader_auto_furigana_failed">无法生成振假名</string>
     <string name="reader_appearance_hide_furigana">隐藏振假名</string>
     <string name="reader_appearance_mode" comment="Reader appearance setting label, intentionally matching dictionary mode.">模式</string>

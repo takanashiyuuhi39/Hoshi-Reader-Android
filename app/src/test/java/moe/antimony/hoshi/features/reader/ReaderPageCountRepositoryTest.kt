@@ -47,6 +47,15 @@ class ReaderPageCountRepositoryTest {
         }
     }
 
+    @Test fun dictionaryAndEngineSeparatePageCounts() {
+        val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
+        fun key(hash: String?, force: Boolean = false) = readerPageCountKey("content",
+            ReaderSettings(autoFuriganaEnabled = true, forceKuromoji = force, sudachiFingerprint = hash).readerContentReloadKey(),
+            IntSize(384, 801), 3f, font, "font-bytes", ContentLanguageProfile.Japanese, "webview", "system")
+        assertEquals(3, setOf(key(null), key("one"), key("two")).size)
+        assertEquals(key(null), key("one", true))
+    }
+
     @Test fun paragraphCenteringSeparatesPageCounts() {
         val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
         fun key(center: Boolean) = readerPageCountKey("content",

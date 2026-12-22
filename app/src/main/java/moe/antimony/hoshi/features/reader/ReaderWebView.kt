@@ -82,7 +82,6 @@ import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.BookEntry
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
-import moe.antimony.hoshi.features.reader.furigana.FuriganaHtmlInjector
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.epub.HighlightColor
@@ -282,8 +281,12 @@ fun ReaderWebView(
             ttsLookupPause.clear()
         }
     }
-    LaunchedEffect(stateHolder, readerSettings, stateHolder.showAppearance) {
-        stateHolder.syncSettings(readerSettings)
+    val sudachi = if (readerSettings.autoFuriganaEnabled && !readerSettings.forceKuromoji &&
+        readerSettings.viewMode == ReaderViewMode.Paginated && contentLanguageProfile == ContentLanguageProfile.Japanese
+    ) appContainer.sudachi else null
+    val fingerprint = sudachi?.manager?.state?.collectAsStateWithLifecycle()?.value?.fingerprint
+    LaunchedEffect(stateHolder, readerSettings, stateHolder.showAppearance, fingerprint) {
+        stateHolder.syncSettings(readerSettings.copy(sudachiFingerprint = fingerprint))
     }
     var dictionarySettings by remember { mutableStateOf(DictionarySettings()) }
     var audioSettings by remember { mutableStateOf(AudioSettings()) }
@@ -317,8 +320,8 @@ fun ReaderWebView(
     val autoFurigana = if (effectiveSettings.autoFuriganaEnabled &&
         effectiveSettings.viewMode == ReaderViewMode.Paginated && contentLanguageProfile == ContentLanguageProfile.Japanese
     ) {
-        remember(book, appContainer) {
-            AutoFuriganaEngine(FuriganaHtmlInjector(appContainer.kuromoji::readings)) { error ->
+        remember(book, appContainer, effectiveSettings.sudachiFingerprint) {
+            AutoFuriganaEngine.create(appContainer.kuromoji, sudachi?.manager, effectiveSettings.sudachiFingerprint) { error ->
                 ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.reader_auto_furigana_failed), error)
             }
         }

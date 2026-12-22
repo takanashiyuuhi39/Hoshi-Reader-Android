@@ -23,6 +23,11 @@
 # JNI looks up these bridge classes and constructors by their JVM names.
 -keep class de.manhhao.hoshi.** { *; }
 
+# sudachi.json names these plugins; JSON-P discovers its default implementation by name.
+-keep class com.worksap.nlp.sudachi.**Plugin { *; }
+-keep class org.glassfish.json.JsonProviderImpl { *; }
+-keep class javax.json.spi.JsonProvider { *; }
+
 # Kuromoji resolves its bundled .bin dictionaries relative to the tokenizer class.
 -keep class com.atilika.kuromoji.** { *; }
 -keepdirectories com/atilika/kuromoji/ipadic

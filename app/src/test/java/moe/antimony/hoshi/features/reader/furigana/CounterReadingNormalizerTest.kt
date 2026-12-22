@@ -1,0 +1,61 @@
+package moe.antimony.hoshi.features.reader.furigana
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CounterReadingNormalizerTest {
+    private fun number(text: String, start: Int = 0) = FuriganaToken(text, null, "名詞", "数", start)
+    private fun counter(text: String, start: Int) = FuriganaToken(text, null, "名詞", "接尾,助数詞", start)
+
+    @Test fun soundChangesAndSpecialReadings() {
+        for ((text, expected) in examples) {
+            val tokens = text.dropLast(1).mapIndexed { i, ch -> number(ch.toString(), i + 4) } +
+                counter(text.takeLast(1), text.length + 3)
+            val token = CounterReadingNormalizer.normalize(tokens).single()
+            assertEquals(text, 4, token.start)
+            assertEquals(text, token.surface)
+            assertEquals(text, expected, token.reading)
+        }
+    }
+
+    @Test fun calendarDayRequiresAnAdjacentMonth() {
+        val day = listOf(number("一", 2), counter("日", 3))
+        val month = listOf(number("五"), counter("月", 1))
+        fun last(tokens: List<FuriganaToken>) = CounterReadingNormalizer.normalize(tokens).last().reading
+        assertEquals("ついたち", last(month + day))
+        assertEquals("ついたち", last(listOf(number("五月")) + day))
+        assertEquals("いちにち", last(day))
+        assertEquals("いちにち", last(listOf(number("月")) + day))
+        assertEquals("イチニチ", last(listOf(FuriganaToken("一日", "イチニチ", "名詞", "一般", 0))))
+    }
+
+    @Test fun respectsBoundariesAndCounterTags() {
+        for (tokens in listOf(
+            listOf(number("六"), counter("本", 2)),
+            listOf(number("三"), counter("本", 1).copy(detail = "一般")),
+            listOf(number("十"), number("一", 1), counter("人", 2)),
+        )) assertEquals(tokens, CounterReadingNormalizer.normalize(tokens))
+    }
+
+    @Test fun actualIpadic() = verifyTokenizer(KuromojiTokenizer())
+
+    companion object {
+        private val examples = mapOf(
+            "一回" to "いっかい", "一人" to "ひとり", "二人" to "ふたり", "六本" to "ろっぽん",
+            "三匹" to "さんびき", "八冊" to "はっさつ", "十回" to "じゅっかい", "二十歳" to "はたち",
+            "三日" to "みっか", "一日" to "いちにち", "二十日" to "はつか", "三分" to "さんぷん",
+            "一杯" to "いっぱい", "千本" to "せんぼん", "百個" to "ひゃっこ", "何本" to "なんぼん",
+            "一つ" to "ひとつ", "九つ" to "ここのつ", "三階" to "さんがい", "一発" to "いっぱつ",
+            "一泊" to "いっぱく", "一着" to "いっちゃく", "三軒" to "さんげん",
+        )
+
+        internal fun verifyTokenizer(tokenizer: JapaneseFuriganaTokenizer) {
+            for ((text, expected) in examples + ("五月一日" to "ついたち")) {
+                val start = if (text == "五月一日") 2 else 0
+                val actual = tokenizer.readings(text).lastOrNull()
+                assertEquals("$text " + tokenizer.tokenize(text),
+                    RubySpan(start, text.removeSuffix("つ").length, if (text.endsWith("つ")) expected.dropLast(1) else expected), actual)
+            }
+        }
+    }
+}

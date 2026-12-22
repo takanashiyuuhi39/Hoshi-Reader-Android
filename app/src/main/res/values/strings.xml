@@ -452,6 +452,23 @@
     <string name="reader_furigana_toggle">Toggle</string>
     <string name="reader_furigana_hidden">Hidden</string>
     <string name="reader_auto_furigana">Generate furigana for Japanese text</string>
+    <string name="sudachi_manage">Furigana engine and dictionary</string>
+    <string name="sudachi_builtin">Kuromoji (built in)</string>
+    <string name="sudachi_core">Sudachi Core</string>
+    <string name="sudachi_small">Sudachi Small</string>
+    <string name="sudachi_local">Sudachi (imported)</string>
+    <string name="sudachi_unavailable">No usable dictionary</string>
+    <string name="sudachi_mode">Engine selection</string>
+    <string name="sudachi_force">Always use Kuromoji</string>
+    <string name="sudachi_auto">Auto (prefer Sudachi)</string>
+    <string name="sudachi_status">Shared dictionary: %1$s</string>
+    <string name="sudachi_progress">Downloading dictionary… %1$d%%</string>
+    <string name="sudachi_busy">Preparing dictionary…</string>
+    <string name="sudachi_get_core">Download Core (73.4 MiB, recommended)</string>
+    <string name="sudachi_get_small">Download Small (40.5 MiB)</string>
+    <string name="sudachi_import">Import SudachiDict (.zip or .dic)</string>
+    <string name="sudachi_delete">Delete shared Sudachi dictionary</string>
+    <string name="sudachi_failed">Could not update the Sudachi dictionary</string>
     <string name="reader_auto_furigana_failed">Could not generate furigana</string>
     <string name="reader_appearance_hide_furigana">Hide Furigana</string>
     <string name="reader_appearance_mode" comment="Reader appearance setting label, intentionally matching dictionary mode.">Mode</string>
