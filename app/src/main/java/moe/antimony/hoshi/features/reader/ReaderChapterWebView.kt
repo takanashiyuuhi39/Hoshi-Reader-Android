@@ -54,6 +54,8 @@ import androidx.webkit.ScriptHandler
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -183,9 +185,12 @@ internal fun ChapterWebView(
     }
     val fontFaceUrl = fontRenderSpec.faces.firstOrNull()?.url
     val wholeBook = readerSettings.viewMode == ReaderViewMode.Continuous
+    val bookResources = remember(book, fontManager, documentCache, wholeBook) {
+        if (wholeBook) ReaderWebResourceBridge(book, fontManager, documentCache) else null
+    }
     val baseUrl = if (wholeBook) READER_BOOK_URL else "https://appassets.androidplatform.net/epub/${chapter.href}"
     val readerContentReloadKey = remember(readerSettings) {
-        readerSettings.readerContentReloadKey()
+        readerSettings.documentReloadKey()
     }
     val appearanceUpdateKey = readerAppearanceUpdateKey(
         settings = readerSettings,
@@ -255,6 +260,25 @@ internal fun ChapterWebView(
         initialChapterIndex = preview?.index ?: chapterPosition.index,
         previewOnly = preview != null,
     )
+    LaunchedEffect(readerWebView, bookResources, autoFurigana, readerSettings.furiganaMode, isWebViewRestoring, restoreToken) {
+        if (bookResources == null || isWebViewRestoring) return@LaunchedEffect
+        val view = readerWebView ?: return@LaunchedEffect
+        if (view.tag != restoreToken) return@LaunchedEffect
+        bookResources.continuousFurigana = autoFurigana
+        val version = autoFurigana?.versionFor("").orEmpty()
+        val exceptions = buildMap {
+            if (autoFurigana != null) book.chapters.forEachIndexed { index, chapter ->
+                val key = autoFurigana.versionFor(chapter.href)
+                if (key != version) put(index.toString(), key)
+            }
+        }
+        val versions = Json.encodeToString(exceptions)
+        val mode = readerJavaScriptStringLiteral(readerSettings.furiganaMode.name)
+        view.evaluateJavascript(
+            "window.hoshiReader?.configureFurigana?.(" + readerJavaScriptStringLiteral(version) + ", $versions, $mode)",
+            null,
+        )
+    }
     LaunchedEffect(readerWebView, readerAppearanceScript, isWebViewRestoring) {
         if (!isWebViewRestoring) readerWebView?.evaluateJavascript(readerAppearanceScript, null)
     }
@@ -514,7 +538,7 @@ internal fun ChapterWebView(
                 webView.hideForReaderRestore()
                 webView.webViewClient = EpubWebViewClient(
                     book = book,
-                    resources = ReaderWebResourceBridge(book, fontManager, documentCache, autoFurigana),
+                    resources = bookResources ?: ReaderWebResourceBridge(book, fontManager, documentCache, autoFurigana),
                     onInternalLink = onInternalLink,
                     popupResourceHandler = { currentReaderPopupResourceHandler.value },
                     onRendererTerminated = handleRendererTerminated,
@@ -1254,7 +1278,7 @@ internal class EpubWebViewClient(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val uri = request.url ?: return null
         return popupResourceHandler()?.handle(uri)
-            ?: resources.resourceForUrl(uri.toString())?.toWebResourceResponse()
+            ?: resources.resourceForUrl(uri.toString(), request.method, request.isForMainFrame)?.toWebResourceResponse()
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

@@ -6,6 +6,8 @@ import moe.antimony.hoshi.epub.EpubChapter
 import moe.antimony.hoshi.epub.EpubResource
 import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
 import moe.antimony.hoshi.features.reader.furigana.FuriganaHtmlInjector
+import moe.antimony.hoshi.features.reader.furigana.FuriganaOverrideMatcher
+import moe.antimony.hoshi.features.reader.furigana.FuriganaOverrideRule
 import moe.antimony.hoshi.features.reader.furigana.RubySpan
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -42,6 +44,59 @@ class ReaderWebResourceBridgeTest {
         assertEquals(source, book.readResource("a.xhtml")!!.decodeToString())
         assertFalse(visible.resourceForUrl(READER_BOOK_URL)!!.data.decodeToString().contains("hoshi-auto-furigana"))
         assertEquals(1, calls)
+    }
+
+    @Test fun continuousRequestsUseCleanChapterLocalOffsetsAndRejectStaleOrUnsafeUrls() {
+        val source = """<html><body><p id="x" onclick="bad()">𠮟&amp; <ruby>後<rt>ご</rt></ruby>後 後茶</p>
+            <a href="next.xhtml">abc</a><img src="../cover.jpg"/></body></html>"""
+        val chapter = EpubChapter("a", "text/a.xhtml", "application/xhtml+xml", source)
+        val book = EpubBook("test", chapters = listOf(
+            chapter.copy(href = "text/first.xhtml", html = "<p>別章</p>"), chapter,
+            chapter.copy(href = "text/next.xhtml", html = "<p>abc</p>"),
+            chapter.copy(href = "../bad.xhtml"),
+        ))
+        val bridge = ReaderWebResourceBridge(book) { null }
+        val global = FuriganaOverrideRule("1", "後", "のち", null, 1)
+        val local = global.copy(id = "2", bookId = "book", reading = "ご")
+        val single = local.copy(id = "3", chapterPath = chapter.href, textOffset = 4, reading = "あと")
+        val calls = mutableListOf<String>()
+        fun engine(vararg rules: FuriganaOverrideRule) = AutoFuriganaEngine(
+            FuriganaHtmlInjector(FuriganaOverrideMatcher(rules.toList(), "book")) { text ->
+                calls.add(text)
+                if (text == "茶") listOf(RubySpan(0, 1, "ちゃ")) else emptyList()
+            },
+        ) { throw it }
+        val first = engine(global, local, single)
+        val base = READER_BOOK_URL.substringBeforeLast('/') + "/furigana?chapter="
+        val url = base + "1&v=" + first.versionFor(chapter.href)
+        fun request(value: String) = requireNotNull(bridge.resourceForUrl(value))
+        assertEquals(204, request(url).statusCode)
+        bridge.continuousFurigana = first
+        assertFalse(request(READER_BOOK_URL).data.decodeToString().contains("hoshi-auto-furigana"))
+        assertEquals(404, bridge.resourceForUrl(url, "POST", false)?.statusCode)
+        assertEquals(404, bridge.resourceForUrl(url, "GET", mainFrame = true)?.statusCode)
+        for (bad in listOf("-1", "4", "3", "01", "9999999999", "../1", "%31")) {
+            assertEquals(404, request(base + bad + "&v=" + first.versionFor("")).statusCode)
+        }
+        assertTrue(calls.isEmpty())
+        val html = request(url).data.decodeToString()
+        assertTrue(html.contains("""<ruby>後<rt>ご</rt></ruby><ruby class="hoshi-auto-furigana">後<rt>ご</rt></ruby>"""))
+        assertTrue(html.contains("後<rt>あと</rt>"))
+        assertTrue(html.contains("茶<rt>ちゃ</rt>"))
+        assertTrue(html.contains("hoshi-chapter-1-x"))
+        assertTrue(html.contains("https://appassets.androidplatform.net/epub/cover.jpg"))
+        assertTrue(html.contains("https://appassets.androidplatform.net/epub/text/next.xhtml"))
+        assertTrue(html.contains("loading=\"lazy\""))
+        assertFalse(html.contains("onclick"))
+        assertFalse(calls.any { "別章" in it })
+        assertEquals(204, request(base + "2&v=" + first.versionFor("text/next.xhtml")).statusCode)
+        val second = engine(global, local)
+        assertEquals(first.versionFor("text/next.xhtml"), second.versionFor("text/next.xhtml"))
+        bridge.continuousFurigana = second
+        assertEquals(404, request(url).statusCode)
+        bridge.continuousFurigana = engine(global)
+        val updated = base + "1&v=" + bridge.continuousFurigana!!.versionFor(chapter.href)
+        assertTrue(request(updated).data.decodeToString().contains("後<rt>のち</rt>"))
     }
 
     @Test fun servesBookWideImageReferencesWithoutChangingChapterMarkup() {

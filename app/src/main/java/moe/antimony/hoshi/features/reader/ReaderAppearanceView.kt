@@ -231,23 +231,21 @@ private fun ReaderAppearanceContent(
                                 onSettingsChange { current -> current.copy(verticalWriting = index == 0) }
                             },
                         )
-                        if (settings.viewMode == ReaderViewMode.Paginated) {
+                        SettingsSwitchRow(
+                            label = stringResource(R.string.reader_auto_furigana),
+                            checked = settings.autoFuriganaEnabled,
+                            onCheckedChange = { checked -> onSettingsChange { it.copy(autoFuriganaEnabled = checked) } },
+                        )
+                        if (settings.autoFuriganaEnabled) {
                             SettingsSwitchRow(
-                                label = stringResource(R.string.reader_auto_furigana),
-                                checked = settings.autoFuriganaEnabled,
-                                onCheckedChange = { checked -> onSettingsChange { it.copy(autoFuriganaEnabled = checked) } },
+                                label = stringResource(R.string.reader_auto_furigana_color),
+                                checked = settings.distinguishAutoFurigana,
+                                onCheckedChange = { checked ->
+                                    onSettingsChange { it.copy(distinguishAutoFurigana = checked) }
+                                },
                             )
-                            if (settings.autoFuriganaEnabled) {
-                                SettingsSwitchRow(
-                                    label = stringResource(R.string.reader_auto_furigana_color),
-                                    checked = settings.distinguishAutoFurigana,
-                                    onCheckedChange = { checked ->
-                                        onSettingsChange { it.copy(distinguishAutoFurigana = checked) }
-                                    },
-                                )
-                                FuriganaControls(bookId, settings.forceKuromoji) { force ->
-                                    onSettingsChange { it.copy(forceKuromoji = force) }
-                                }
+                            FuriganaControls(bookId, settings.forceKuromoji) { force ->
+                                onSettingsChange { it.copy(forceKuromoji = force) }
                             }
                         }
                         SettingsMenuRow(

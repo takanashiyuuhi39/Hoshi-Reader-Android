@@ -111,6 +111,14 @@ function loadSelection(text) {
     };
 }
 
+test('continuous furigana anchors start inside the tapped chapter body', () => {
+    const { document, selection, textNode, window } = loadSelection('後 後');
+    const body = {};
+    window.hoshiReader = { chapterForNode: () => ({ querySelector: () => body }) };
+    document.createTreeWalker = root => treeWalker(root === body ? [textNode] : [{ textContent: '先の章' }, textNode]);
+    assert.equal(selection.furiganaOffset(textNode, 2), 1);
+});
+
 test('furigana anchor counts source UTF-16 units without whitespace, publisher ruby or generated readings', () => {
     const { document, selection, textNode } = loadSelection('後 後');
     const skip = { textContent: 'ご', parentElement: { closest: selector => selector.includes('rt') } };

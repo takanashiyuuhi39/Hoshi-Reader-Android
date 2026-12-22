@@ -1110,6 +1110,114 @@ test('paginated initialization waits for fonts and images before indexing and re
     }
 });
 
+test('continuous furigana limits requests to two, skips stale chapters and refreshes only changed versions', async () => {
+    const body = new TestElement('body');
+    for (let i = 0; i < 12; i++) body.appendChild(new TestElement('section')).dataset.hoshiChapter = String(i);
+    const { reader, window } = loadReader(body, readerContinuousUrl);
+    const requests = [];
+    const changes = [];
+    const observed = [];
+    window.IntersectionObserver = class {
+        observe(root) { observed.push(root); }
+        disconnect() { observed.length = 0; }
+    };
+    window.fetch = url => new Promise(resolve => requests.push({ url, resolve }));
+    reader.applyFurigana = (root, html) => changes.push([root.dataset.hoshiChapter, html]);
+    let current = 3;
+    reader.visibleChapterIndex = () => current;
+    reader.configureFurigana('v1', {}, 'Off');
+    assert.equal(requests.length, 0);
+    reader.notifyRestoreComplete();
+    assert.equal(observed.length, 12);
+    assert.deepEqual(requests.map(item => item.url), [
+        '/reader-book/furigana?chapter=3&v=v1', '/reader-book/furigana?chapter=4&v=v1',
+    ]);
+    const finish = async (index, html = 'new') => {
+        requests[index].resolve({ ok: true, status: html ? 200 : 204, text: async () => html });
+        await new Promise(resolve => setImmediate(resolve));
+    };
+    current = 8;
+    await finish(0);
+    reader.configureFurigana('v2', {}, 'Off');
+    await finish(1);
+    await finish(2);
+    assert.deepEqual(changes, []);
+    await finish(3);
+    await finish(4);
+    await finish(5, null);
+    reader.pumpFurigana();
+    assert.equal(requests.length, 6);
+    assert.deepEqual(changes.sort(), [['8', 'new'], ['9', 'new']]);
+    reader.configureFurigana('v2', { 8: 'local' }, 'Off');
+    assert.equal(requests.length, 7);
+    assert.match(requests[6].url, /chapter=8&v=local$/);
+    await finish(6, null);
+    assert.deepEqual(changes.at(-1), ['8', null]);
+    reader.configureFurigana('', {}, 'Off');
+    assert.equal(observed.length, 0);
+    assert.equal(reader.chapters[9].dataset.hoshiFuriganaVersion, undefined);
+    assert.ok(changes.some(([chapter, html]) => chapter === '9' && html === null));
+});
+
+for (const vertical of [true, false]) {
+    test('continuous furigana preserves the leading edge and restores chapter highlights, vertical=' + vertical, () => {
+        const body = new TestElement('body');
+        const previous = body.appendChild(new TestElement('section'));
+        const visible = body.appendChild(new TestElement('section'));
+        previous.dataset.hoshiChapter = '0';
+        visible.dataset.hoshiChapter = '1';
+        const content = previous.appendChild(new TestElement('hoshi-body'));
+        previous.querySelector = () => content;
+        const { reader, window } = loadReader(body, readerContinuousUrl);
+        reader.visibleChapterIndex = () => 1;
+        reader.isVertical = () => vertical;
+        visible.rect = { top: 0, right: 480 };
+        reader.savedScrollOffset = 0;
+        reader.insertReadings = () => { visible.rect = { top: 52, right: 428 }; };
+        const original = reader.ensureChapterIndex(previous);
+        const restored = [];
+        window.hoshiHighlights = {
+            highlights: new Map([['a', { root: previous, wrappers: [], text: '後', offset: 12, color: 'red' }]]),
+            wrapHighlight(item, root) { restored.push([item.id, item.offset, root]); },
+        };
+        reader.applyFurigana(previous, 'updated');
+        assert.notEqual(reader.ensureChapterIndex(previous), original);
+        assert.deepEqual(restored, [['a', 12, previous]]);
+        assert.equal(body.scrollTop, vertical ? 0 : 52);
+        assert.equal(body.scrollLeft, vertical ? -52 : 0);
+        assert.equal(reader.savedScrollOffset, vertical ? -52 : 52);
+    });
+}
+
+test('continuous waits for selection dismissal and removes only generated ruby on disable', () => {
+    let retry;
+    const { reader, window } = loadReader(new TestElement('body'), readerContinuousUrl, {
+        setTimeout(callback) { retry = callback; return 1; },
+    });
+    const root = reader.chapters[0];
+    const body = root.appendChild(new TestElement('hoshi-body'));
+    const publisher = body.appendChild(new TestElement('ruby'));
+    publisher.appendChild(new TestText('本'));
+    const generated = body.appendChild(new TestElement('ruby'));
+    generated.appendChild(new TestText('後'));
+    const rt = generated.appendChild(new TestElement('rt'));
+    rt.appendChild(new TestText('あと'));
+    root.querySelector = () => body;
+    generated.querySelector = () => rt;
+    body.querySelectorAll = selector => selector === 'ruby[data-hoshi-generated]' ? [generated] : [publisher];
+    reader.progressRestored = true;
+    reader.ensureChapterIndex = () => ({ count: 0 });
+    reader.furigana = { marked: new Set([root]), visible: new Set(), failed: new Set() };
+    window.hoshiSelection = { selection: { startNode: generated } };
+    reader.configureFurigana('', {}, 'Off');
+    assert.equal(body.textContent, '本後あと');
+    window.hoshiSelection.selection = null;
+    retry();
+    assert.equal(body.textContent, '本後');
+    assert.equal(body.childNodes[0], publisher);
+    assert.equal(reader.furigana.marked.size, 0);
+});
+
 test('continuous initialization restores while later chapters still contain unloaded images', async () => {
     const body = new TestElement('body');
     const opening = body.appendChild(new TestElement('section'));

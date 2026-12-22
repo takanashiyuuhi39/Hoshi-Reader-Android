@@ -27,6 +27,8 @@ internal class AutoFuriganaEngine(
 
     internal val version = ChapterFuriganaCache.version(fingerprint, injector.overrideFingerprint)
 
+    fun versionFor(path: String) = ChapterFuriganaCache.version(fingerprint, injector.fingerprintFor(path))
+
     fun suggest(text: String): String = try {
         renderReading(text, injector.spans(text), preview = false).hiragana().filter { it in 'ぁ'..'ゖ' || it == 'ー' }
     } catch (cancelled: CancellationException) {
@@ -42,7 +44,7 @@ internal class AutoFuriganaEngine(
     fun render(path: String, data: ByteArray, xhtml: Boolean, measurement: Boolean): ByteArray? {
         return try {
             val digest = MessageDigest.getInstance("SHA-256").digest(data).toString(Charsets.ISO_8859_1)
-            val chapterVersion = ChapterFuriganaCache.version(fingerprint, injector.fingerprintFor(path))
+            val chapterVersion = versionFor(path)
             cache.get("$chapterVersion:$path:$xhtml:$digest", measurement) {
                 val source = data.decodeToString(throwOnInvalidSequence = true)
                 val result = injector.inject(source, xhtml, path)

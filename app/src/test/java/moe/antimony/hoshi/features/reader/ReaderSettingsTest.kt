@@ -21,7 +21,7 @@ class ReaderSettingsTest {
         assertTrue(css(settings.copy(eInkMode = true)).contains("--hoshi-auto-furigana-color, #444444"))
         assertTrue(css(off).contains("--hoshi-auto-furigana-color, currentColor"))
         assertFalse(css(settings.copy(autoFuriganaEnabled = false)).contains(selector))
-        assertFalse(css(settings.copy(viewMode = ReaderViewMode.Continuous)).contains(selector))
+        assertTrue(css(settings.copy(viewMode = ReaderViewMode.Continuous)).contains(selector))
         assertEquals(settings.readerContentReloadKey(), off.readerContentReloadKey())
         assertFalse(readerAppearanceUpdateKey(settings, false, 0L, 0L) == readerAppearanceUpdateKey(off, false, 0L, 0L))
         for (mode in FuriganaMode.entries) {

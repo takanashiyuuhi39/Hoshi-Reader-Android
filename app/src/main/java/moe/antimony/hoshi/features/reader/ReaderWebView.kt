@@ -283,7 +283,7 @@ fun ReaderWebView(
             ttsLookupPause.clear()
         }
     }
-    val autoEnabled = readerSettings.autoFuriganaEnabled && readerSettings.viewMode == ReaderViewMode.Paginated &&
+    val autoEnabled = readerSettings.autoFuriganaEnabled &&
         contentLanguageProfile == ContentLanguageProfile.Japanese
     val correctionLabel = if (autoEnabled) stringResource(R.string.furigana_correct) else null
     var correction by remember(book) { mutableStateOf<Pair<String, FuriganaAnchor?>?>(null) }
@@ -329,7 +329,7 @@ fun ReaderWebView(
     }
     val effectiveSettings = stateHolder.effectiveSettings
     val autoFurigana = if (effectiveSettings.autoFuriganaEnabled &&
-        effectiveSettings.viewMode == ReaderViewMode.Paginated && contentLanguageProfile == ContentLanguageProfile.Japanese
+        contentLanguageProfile == ContentLanguageProfile.Japanese
     ) {
         remember(book, appContainer, effectiveSettings.sudachiFingerprint, effectiveSettings.overrideFingerprint) {
             AutoFuriganaEngine.create(
@@ -1030,7 +1030,7 @@ fun ReaderWebView(
     fun correctFurigana(text: String, chapter: Int?, offset: Int?) {
         if (!autoEnabled || text.isBlank()) return
         val index = chapter ?: stateHolder.readerPosition.displayedPosition.index
-        if (index != stateHolder.readerPosition.displayedPosition.index) return
+        if (!continuousBook && index != stateHolder.readerPosition.displayedPosition.index) return
         val path = book.chapters.getOrNull(index)?.href ?: return
         correction = text to offset?.let { FuriganaAnchor(path, it) }
         closeLookupPopupsAndSelection()

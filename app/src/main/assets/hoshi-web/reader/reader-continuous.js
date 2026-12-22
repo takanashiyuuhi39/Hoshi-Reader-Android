@@ -122,6 +122,7 @@ window.hoshiReader = {
     this.progressRestored = true;
     this.savedScrollOffset = this.sasayakiScrollPosition();
     window.HoshiReaderRestore?.postMessage?.(token);
+    this.pumpFurigana();
   },
   scrollToChapterStart: function(root) {
     window.scrollTo(0, 0);
@@ -492,6 +493,227 @@ __HOSHI_READER_SASAYAKI_SCRIPT__
       this.postScrollPosition(true);
     }, 180);
   },
+  // Versions are scoped to the chapter. Only occurrence overrides differ from the book default.
+  configureFurigana(version, exceptions, mode) {
+    this.furiganaMode = mode;
+    var state = this.furigana;
+    if (!state && !version) return;
+    if (!state) {
+      state = this.furigana = { pending: new Set(), failed: new Set(), marked: new Set(), visible: new Set() };
+      if (window.IntersectionObserver) {
+        state.observer = new window.IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) state.visible.add(entry.target);
+            else state.visible.delete(entry.target);
+          }
+          this.pumpFurigana();
+        }, { root: document.body });
+      }
+    }
+    if (!state.version && version) this.chapters.forEach(root => state.observer?.observe(root));
+    if (!version) {
+      state.observer?.disconnect();
+      state.visible.clear();
+    }
+    state.version = version;
+    state.exceptions = exceptions;
+    state.failed.clear();
+    this.pumpFurigana();
+  },
+  chapterVersion(root) {
+    return this.furigana.exceptions[root.dataset.hoshiChapter] || this.furigana.version;
+  },
+  furiganaTargets() {
+    const current = this.visibleChapterIndex();
+    const roots = new Set([this.chapterRoot(current)]);
+    const view = this.contentViewport();
+    const vertical = this.isVertical();
+    for (const root of this.furigana.visible) {
+      if (roots.has(root)) continue;
+      const rect = root.getBoundingClientRect();
+      if (vertical ? rect.right > view.left && rect.left < view.right :
+          rect.bottom > view.top && rect.top < view.bottom) roots.add(root);
+    }
+    roots.add(this.chapterRoot(current + 1));
+    roots.add(this.chapterRoot(current - 1));
+    roots.delete(undefined);
+    return roots;
+  },
+  furiganaBusy() {
+    const selection = window.getSelection?.();
+    return (selection && !selection.isCollapsed && selection.rangeCount) ||
+      window.hoshiSelection?.selection?.startNode ||
+      document.querySelector('#hoshi-reader-popup-layer [data-popup-id]:not([data-popup-id=""])');
+  },
+  pumpFurigana() {
+    const state = this.furigana;
+    if (!state || !this.progressRestored || (!state.version && !state.marked.size)) return;
+    if (this.furiganaBusy()) {
+      if (!state.retry) state.retry = setTimeout(() => {
+        state.retry = null;
+        this.pumpFurigana();
+      }, 250);
+      return;
+    }
+    if (!state.version) {
+      // Clear the viewport first. Avoid a synchronous reflow of every previously visited chapter.
+      const nearby = this.furiganaTargets();
+      const batch = [...nearby].filter(root => state.marked.has(root));
+      if (!batch.length) batch.push(state.marked.values().next().value);
+      for (const root of batch) {
+        this.applyFurigana(root, null);
+        delete root.dataset.hoshiFuriganaVersion;
+        state.marked.delete(root);
+      }
+      if (state.marked.size && !state.cleanup) state.cleanup = requestAnimationFrame(() => {
+        state.cleanup = null;
+        this.pumpFurigana();
+      });
+      return;
+    }
+    for (const root of this.furiganaTargets()) {
+      if (state.pending.size >= 2) break;
+      const version = this.chapterVersion(root);
+      if (state.pending.has(root) || state.failed.has(root) || root.dataset.hoshiFuriganaVersion === version) continue;
+      state.pending.add(root);
+      this.fetchFurigana(root, version);
+    }
+  },
+  async fetchFurigana(root, version) {
+    const state = this.furigana;
+    try {
+      const url = '/reader-book/furigana?chapter=' + root.dataset.hoshiChapter + '&v=' + encodeURIComponent(version);
+      const response = await window.fetch(url, { cache: 'no-store' });
+      if (!response.ok) throw new Error('Chapter unavailable');
+      const html = response.status === 204 ? null : await response.text();
+      if (this.chapterVersion(root) !== version || !this.progressRestored ||
+          !this.furiganaTargets().has(root) || this.furiganaBusy()) return;
+      if (html || state.marked.has(root)) this.applyFurigana(root, html);
+      root.dataset.hoshiFuriganaVersion = version;
+      state.marked.add(root);
+    } catch {
+      // Leave the original readable and avoid retry loops on a broken chapter.
+      if (this.chapterVersion(root) === version) state.failed.add(root);
+    } finally {
+      state.pending.delete(root);
+      this.pumpFurigana();
+    }
+  },
+  // Keep live publisher DOM (including decoded images, links and original ruby).
+  // Read only generated bases/readings from an inert copy of the sanitized fragment.
+  insertReadings(body, html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    function* runs(root) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node; node = walker.nextNode();) {
+        if (!node.parentElement?.closest('ruby:not(.hoshi-auto-furigana),rt,rp,script,style,noscript,template,textarea,code,pre,svg,math,iframe,title,[data-hoshi-gaiji-alt]')) yield node;
+      }
+    }
+    const spans = [];
+    let count = 0;
+    for (const node of runs(template.content)) {
+      const ruby = node.parentElement?.closest('ruby.hoshi-auto-furigana');
+      if (ruby) spans.push({ at: count, base: node.data, reading: ruby.querySelector('rt').textContent });
+      count += node.length;
+    }
+    const patches = [];
+    let cursor = 0;
+    let next = 0;
+    for (const node of runs(body)) {
+      while (next < spans.length && spans[next].at < cursor + node.length) {
+        const span = spans[next++];
+        const start = span.at - cursor;
+        if (!node.data.startsWith(span.base, start)) return;
+        patches.push({ node, start, span });
+      }
+      cursor += node.length;
+    }
+    if (next !== spans.length || cursor !== count) return;
+    for (const { node, start, span } of patches.reverse()) {
+      const ruby = document.createElement('ruby');
+      ruby.className = 'hoshi-auto-furigana';
+      ruby.dataset.hoshiGenerated = '';
+      const rt = document.createElement('rt');
+      rt.textContent = span.reading;
+      ruby.append(span.base, rt);
+      const base = node.splitText(start);
+      base.splitText(span.base.length);
+      base.replaceWith(ruby);
+      if (this.furiganaMode === 'Toggle') ruby.classList.add('furigana-hidden');
+    }
+  },
+  applyFurigana(root, html) {
+    const body = root.querySelector('hoshi-body');
+    if (!body) return;
+    const old = body.querySelectorAll('ruby[data-hoshi-generated]');
+    if (!old.length && !html) return;
+    const current = this.visibleChapterIndex();
+    const visible = this.chapterRoot(current);
+    const saved = this.sasayakiScrollPosition() === this.savedScrollOffset;
+    const vertical = this.isVertical();
+    const index = root === visible && this.ensureChapterIndex(root);
+    const target = index?.count ? Math.min(index.count - 1, Math.round(index.count * this.calculateProgress(current))) : null;
+    const edge = () => {
+      const rect = target == null ? visible.getBoundingClientRect() :
+        this.characterRect(this.ensureChapterIndex(visible), target).rect;
+      return vertical ? rect.right : rect.top;
+    };
+    const before = edge();
+    const highlights = window.hoshiHighlights;
+    const records = [];
+    for (const [id, item] of highlights?.highlights || []) {
+      if (item.root !== root) continue;
+      records.push({ id, offset: item.offset, color: item.color, text: item.text });
+      this.unwrap(item.wrappers);
+      highlights.highlights.delete(id);
+    }
+    const cues = this.sasayakiRoot === root && this.appliedCueJson;
+    const active = this.activeCueId;
+    if (cues) {
+      this.resetSasayakiCues();
+      this.appliedCueJson = null;
+    }
+    old.forEach(ruby => {
+      ruby.querySelector('rt').remove();
+      ruby.replaceWith(document.createTextNode(ruby.textContent));
+    });
+    body.normalize();
+    if (html) {
+      this.insertReadings(body, html);
+      body.normalize();
+    }
+    this.normalizeRubyTextNodes(body);
+    this.stabilizeRubyAdjacentTextNodes(body);
+    this.chapterIndexes.delete(root);
+    for (const record of records) highlights.wrapHighlight(record, root);
+    if (cues) {
+      this.activeCueId = active;
+      this.applySasayakiCues(JSON.parse(cues), false);
+    }
+    this.buildNodeOffsets(root);
+    const delta = edge() - before;
+    if (delta) this.scrollBy({ left: vertical ? delta : 0, top: vertical ? 0 : delta, behavior: 'instant' });
+    this.compensatedOffset = this.sasayakiScrollPosition();
+    if (saved) this.savedScrollOffset = this.compensatedOffset;
+  },
+  characterRect(index, target) {
+    var entries = index.entries;
+    var low = 0;
+    var high = entries.length - 1;
+    while (low < high) {
+      var mid = (low + high) >>> 1;
+      if (entries[mid].start + entries[mid].length <= target) low = mid + 1;
+      else high = mid;
+    }
+    var entry = entries[low];
+    var node = entry.node;
+    var offset = this.textOffsetForCharCount(node, target - entry.start);
+    var range = document.createRange();
+    range.setStart(node, offset);
+    range.setEnd(node, offset + String.fromCodePoint(node.textContent.codePointAt(offset)).length);
+    return { node, rect: this.getRect(range) };
+  },
   alignProgress: function(root, progress) {
     if (!(progress > 0)) {
       this.scrollToChapterStart(root);
@@ -509,26 +731,13 @@ __HOSHI_READER_SASAYAKI_SCRIPT__
       return;
     }
     var target = Math.min(index.count - 1, Math.ceil(index.count * progress));
-    var entries = index.entries;
-    var low = 0;
-    var high = entries.length - 1;
-    while (low < high) {
-      var mid = (low + high) >>> 1;
-      if (entries[mid].start + entries[mid].length <= target) low = mid + 1;
-      else high = mid;
-    }
-    var entry = entries[low];
-    var node = entry.node;
+    const { node, rect: targetRect } = this.characterRect(index, target);
     if (progress >= 1 && node.parentElement) {
       node.parentElement.scrollIntoView({ block: 'end', inline: 'nearest', behavior: 'instant' });
       if (this.visibleChapterIndex() !== this.activeChapterIndex) this.scrollToChapterStart(root);
       return;
     }
-    var offset = this.textOffsetForCharCount(node, target - entry.start);
-    var range = document.createRange();
-    range.setStart(node, offset);
-    range.setEnd(node, offset + String.fromCodePoint(node.textContent.codePointAt(offset)).length);
-    var edge = this.restoreLineEdge(node, this.getRect(range), vertical);
+    var edge = this.restoreLineEdge(node, targetRect, vertical);
     var viewport = this.contentViewport();
     this.scrollBy({ left: vertical ? edge - viewport.right : 0,
       top: vertical ? 0 : edge - viewport.top, behavior: 'instant' });
@@ -587,7 +796,15 @@ window.hoshiReader.initialize = function() {
   var reader = this;
   reader.chapters = Array.from(document.querySelectorAll('body > [data-hoshi-chapter]'));
   document.body.addEventListener('scroll', () => {
-    reader.scheduleScrollProgress();
+    const compensated = reader.compensatedOffset === reader.sasayakiScrollPosition();
+    reader.compensatedOffset = null;
+    if (!compensated) reader.scheduleScrollProgress();
+    if (reader.furigana?.version && !reader.furigana.frame) {
+      reader.furigana.frame = requestAnimationFrame(() => {
+        reader.furigana.frame = null;
+        reader.pumpFurigana();
+      });
+    }
     if (reader.activeCueId && reader.isEInkMode()) reader.renderSasayakiOverlay();
   }, { passive: true });
   window.addEventListener('pagehide', () => {

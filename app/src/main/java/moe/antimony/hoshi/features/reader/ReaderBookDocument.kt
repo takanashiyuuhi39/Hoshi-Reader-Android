@@ -46,13 +46,27 @@ internal fun resolveBookUrl(base: URI, value: String, allowExternalLink: Boolean
     }
 }
 
-internal data class ReaderBookDocument(val html: ByteArray, val css: ByteArray)
+internal data class ReaderBookDocument(
+    val html: ByteArray,
+    val css: ByteArray,
+    val boundaries: IntArray = intArrayOf(0),
+) {
+    // Slice the actual sanitized spine, retaining style group IDs, rewritten links and lazy media.
+    fun chapterBody(index: Int): ByteArray {
+        val section = html.decodeToString(boundaries[index], boundaries[index + 1])
+        val doc = Jsoup.parseBodyFragment(section)
+        doc.outputSettings().prettyPrint(false)
+        val body = requireNotNull(doc.selectFirst("section > hoshi-html > hoshi-body"))
+        return ("<body>" + body.html() + "</body>").encodeToByteArray()
+    }
+}
 
 internal fun EpubBook.buildReaderBookDocument(
     dimensions: (File) -> Pair<Int, Int>? = ::readEpubRasterDimensions,
 ): ReaderBookDocument {
     val styles = ReaderBookStyles(this)
     val imageSizes = mutableMapOf<String, Pair<Int, Int>?>()
+    val boundaries = IntArray(chapters.size + 1)
     val bytes = ByteArrayOutputStream()
     bytes.bufferedWriter(Charsets.UTF_8).use { writer ->
         writer.append("<!doctype html><html><head><meta charset=\"utf-8\">")
@@ -93,11 +107,15 @@ internal fun EpubBook.buildReaderBookDocument(
                     }
                 }
             }
+            writer.flush()
+            boundaries[index] = bytes.size()
             section.outerHtml(writer)
         }
+        writer.flush()
+        boundaries[chapters.size] = bytes.size()
         writer.append("</body></html>")
     }
-    return ReaderBookDocument(bytes.toByteArray(), styles.render().encodeToByteArray())
+    return ReaderBookDocument(bytes.toByteArray(), styles.render().encodeToByteArray(), boundaries)
 }
 
 private fun EpubBook.prepareBookSection(chapter: EpubChapter, index: Int, styles: ReaderBookStyles): Element {

@@ -62,13 +62,39 @@ internal class ReaderWebResourceBridge private constructor(
         autoFurigana: AutoFuriganaEngine? = null,
     ) : this(book, fontManager::fontFileForRequest, documentCache, autoFurigana, false)
 
+    // Updated by Compose after restore, read on WebView's resource workers.
+    @Volatile var continuousFurigana: AutoFuriganaEngine? = null
+
     private val wholeBook by lazy { documentCache?.document(book) ?: book.buildReaderBookDocument() }
 
-    fun resourceForUrl(url: String): ReaderWebResource? {
+    private val chapterRequest = Regex("""https://appassets[.]androidplatform[.]net/reader-book/furigana[?]chapter=(0|[1-9][0-9]{0,9})&v=([a-zA-Z0-9-]{1,180})""")
+
+    private fun chapterFurigana(url: String): ReaderWebResource {
+        val match = chapterRequest.matchEntire(url) ?: return ReaderWebResource.notFound()
+        val index = match.groupValues[1].toIntOrNull() ?: return ReaderWebResource.notFound()
+        val path = book.chapters.getOrNull(index)?.href?.takeIf(book::canReadEntry)
+            ?: return ReaderWebResource.notFound()
+        val empty = ReaderWebResource("text/plain", "UTF-8", byteArrayOf(), 204, "No Content",
+            mapOf("Cache-Control" to "no-store"))
+        val engine = continuousFurigana ?: return empty
+        if (match.groupValues[2] != engine.versionFor(path)) return ReaderWebResource.notFound()
+        val body = wholeBook.chapterBody(index)
+        val annotated = engine.render(path, body, xhtml = false, measurement = false) ?: return empty
+        if (annotated.contentEquals(body)) return empty
+        // The wrapper exists only for the shared injector. Never serve a navigable HTML document.
+        return ReaderWebResource("text/plain", "UTF-8",
+            annotated.copyOfRange("<body>".length, annotated.size - "</body>".length),
+            headers = mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff"))
+    }
+
+    fun resourceForUrl(url: String) = resourceForUrl(url, "GET", false)
+
+    fun resourceForUrl(url: String, method: String, mainFrame: Boolean): ReaderWebResource? {
         val uri = runCatching { URI(url).normalize() }.getOrNull() ?: return null
         if (uri.scheme != "https" || uri.rawAuthority != "appassets.androidplatform.net") return null
         val path = uri.path.orEmpty()
         return when {
+            path == "/reader-book/furigana" && method == "GET" && !mainFrame -> chapterFurigana(url)
             path == "/reader-book/index.html" -> ReaderWebResource(
                 mediaType = "text/html", encoding = "UTF-8", data = wholeBook.html,
                 headers = mapOf(

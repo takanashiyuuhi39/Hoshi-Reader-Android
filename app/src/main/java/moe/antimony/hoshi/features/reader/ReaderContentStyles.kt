@@ -215,7 +215,7 @@ internal object ReaderContentStyles {
             FuriganaMode.Dimmed -> "rt { font-size: 0.45em; } ruby > rt, ruby > rp { opacity: 0.4 !important; }"
             FuriganaMode.Off, FuriganaMode.Toggle -> "rt { font-size: 0.45em; }"
         }
-        val furiganaCss = if (settings.autoFuriganaEnabled && !settings.continuousMode &&
+        val furiganaCss = if ((settings.autoFuriganaEnabled || settings.continuousMode) &&
             contentLanguageProfile.id == ContentLanguageProfile.JapaneseLanguageId
         ) {
             val color = autoFuriganaColor(settings, systemDark)

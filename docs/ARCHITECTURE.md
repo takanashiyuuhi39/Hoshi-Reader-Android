@@ -842,11 +842,19 @@ and copying an asset snapshot creates independent template caches.
   path and verifies the surface. `FuriganaOverrideMatcher` reserves occurrence,
   book and global matches in that order, longest first within each scope. Only unmatched text goes to the tokenizer. Chapter
   and page keys include the engine, dictionary and effective correction digest.
-  Changes trigger the existing reload at the displayed position. Preserve original text offsets,
+  Paginated changes reload at the displayed position. Preserve original text offsets,
   publisher ruby and EPUB bytes. Generated readings stay out of saved highlights.
 - Continuous mode loads one book-scoped document at `/reader-book/index.html`.
   `ReaderBookDocument` assembles the spine with a section per chapter and
   `ReaderBookStyles` scopes publisher styles and resolves EPUB resources.
+  The skeleton has no automatic readings. Its UTF-8 section boundaries share
+  the disk entry with publisher CSS. After restore, the continuous reader
+  requests visible and adjacent chapters (two at most in flight) from
+  `/reader-book/furigana` using each chapter’s engine and correction version.
+  The resource bridge annotates the sanitized slice. JS copies only readings
+  into live text, preserving media, source ruby and the visible character,
+  then restores highlights and indexes. Selection offsets start at hoshi-body.
+  Engine and correction changes update these versions without a document reload.
   For packed EPUBs, `ReaderBookDocumentCache` reuses this HTML and CSS together
   across opens in a bounded, app-private disk cache keyed by extraction revision,
   title and generator version. Bump the version when generated content or its

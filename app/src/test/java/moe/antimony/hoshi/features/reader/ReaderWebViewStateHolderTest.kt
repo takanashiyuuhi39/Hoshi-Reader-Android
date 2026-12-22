@@ -687,6 +687,22 @@ class ReaderWebViewStateHolderTest {
     }
 
     @Test
+    fun continuousCorrectionsAndEngineChangesKeepTheDocumentAndRestoreEpoch() = runTest {
+        val initial = ReaderSettings(viewMode = ReaderViewMode.Continuous)
+        val holder = ReaderWebViewStateHolder(initial, ReaderChapterPosition(1, 0.35))
+        holder.markWebViewRestored()
+        val epoch = holder.webViewRestoreEpoch
+        val enabled = initial.copy(autoFuriganaEnabled = true, sudachiFingerprint = "dic", overrideFingerprint = "edit")
+        assertEquals("edit", enabled.readerContentReloadKey().overrideFingerprint)
+        assertEquals("dic", enabled.readerContentReloadKey().sudachiFingerprint)
+        holder.syncSettings(enabled)
+        holder.syncSettings(enabled.copy(forceKuromoji = true))
+        holder.syncSettings(initial)
+        assertEquals(epoch, holder.webViewRestoreEpoch)
+        assertFalse(holder.isWebViewRestoring)
+    }
+
+    @Test
     fun overrideChangesRefreshOnceAtDisplayedPosition() = runTest {
         val initial = ReaderSettings(autoFuriganaEnabled = true)
         val holder = ReaderWebViewStateHolder(initial, ReaderChapterPosition(1, 0.0))

@@ -1,6 +1,7 @@
 package moe.antimony.hoshi.features.reader
 
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.epub.EpubChapter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,6 +25,17 @@ class ReaderBookDocumentCacheTest {
         val hit = cache.document(revised) { error("Revised book was rebuilt") }
         assertArrayEquals(replacement.html, hit.html)
         assertArrayEquals(replacement.css, hit.css)
+    }
+
+    @Test fun cachedSectionBoundariesUseUtf8BytesAndSurviveReopening() {
+        val cache = ReaderBookDocumentCache(temp.root)
+        val packed = book.copy(chapters = listOf(
+            EpubChapter("a", "a.html", "text/html", "<p>𠮟る</p>"),
+            EpubChapter("b", "b.html", "text/html", "<p>後</p>"),
+        ))
+        cache.document(packed)
+        val hit = cache.document(packed) { error("Unexpected rebuild") }
+        assertEquals("<body><p>後</p></body>", hit.chapterBody(1).decodeToString())
     }
 
     @Test fun looseSourcesAlwaysBuildFromCurrentContent() {

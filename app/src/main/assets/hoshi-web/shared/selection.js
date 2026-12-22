@@ -996,7 +996,8 @@ window.hoshiSelection = {
     // Generated ruby contributes its base, while publisher ruby is protected as a whole.
     furiganaOffset(target, offset) {
         if (!target || !Number.isInteger(offset) || offset < 0 || offset > target.textContent.length) return null;
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const root = this.chapterForNode(target)?.querySelector('hoshi-body') || document.body;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         const length = value => value.replace(/[ \t\r\n\f]/g, '').length;
         let count = 0;
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {

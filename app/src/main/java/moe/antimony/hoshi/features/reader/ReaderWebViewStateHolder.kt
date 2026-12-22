@@ -91,7 +91,7 @@ internal class ReaderWebViewStateHolder(
         private set
 
     suspend fun syncSettings(settings: ReaderSettings, matcher: FuriganaOverrideMatcher? = null) {
-        val shouldReloadContent = effectiveSettings.readerContentReloadKey() != settings.readerContentReloadKey()
+        val shouldReloadContent = effectiveSettings.documentReloadKey() != settings.documentReloadKey()
         val safeAreaChanged = effectiveSettings.topSafeAreaDp != settings.topSafeAreaDp ||
             effectiveSettings.bottomSafeAreaDp != settings.bottomSafeAreaDp
         if (showAppearance && settings.overrideFingerprint == effectiveSettings.overrideFingerprint &&
@@ -407,6 +407,14 @@ internal data class ReaderContentReloadKey(
     val paragraphSpacing: Double,
 )
 
+// Continuous chapters receive reading changes in place after the initial restore.
+internal fun ReaderSettings.documentReloadKey(): ReaderContentReloadKey {
+    val key = readerContentReloadKey()
+    return if (continuousMode) key.copy(
+        autoFuriganaEnabled = false, overrideFingerprint = null, sudachiFingerprint = null,
+    ) else key
+}
+
 internal fun ReaderSettings.readerContentReloadKey(): ReaderContentReloadKey =
     ReaderContentReloadKey(
         verticalWriting = verticalWriting,
@@ -414,9 +422,9 @@ internal fun ReaderSettings.readerContentReloadKey(): ReaderContentReloadKey =
         selectedFontFamilyId = selectedFontFamilyId,
         selectedFontVariantId = selectedFontVariantId,
         fontSize = fontSize,
-        autoFuriganaEnabled = autoFuriganaEnabled && viewMode == ReaderViewMode.Paginated,
-        overrideFingerprint = overrideFingerprint.takeIf { autoFuriganaEnabled && viewMode == ReaderViewMode.Paginated },
-        sudachiFingerprint = sudachiFingerprint.takeIf { autoFuriganaEnabled && !forceKuromoji && viewMode == ReaderViewMode.Paginated },
+        autoFuriganaEnabled = autoFuriganaEnabled,
+        overrideFingerprint = overrideFingerprint.takeIf { autoFuriganaEnabled },
+        sudachiFingerprint = sudachiFingerprint.takeIf { autoFuriganaEnabled && !forceKuromoji },
         furiganaMode = furiganaMode,
         viewMode = viewMode,
         paragraphMode = paragraphMode,
