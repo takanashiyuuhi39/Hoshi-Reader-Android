@@ -432,7 +432,6 @@ internal fun DictionaryLibraryContent(
     onOpen: (DictionaryDestination) -> Unit,
     onRetry: () -> Unit,
     onImport: () -> Unit,
-    onImportUrl: () -> Unit = {},
     onDownload: () -> Unit,
     onDownloadFont: () -> Unit,
     onUpdate: () -> Unit,
@@ -442,6 +441,7 @@ internal fun DictionaryLibraryContent(
     onEnabledChange: (DictionaryInfo, Boolean) -> Unit,
     onDelete: (DictionaryInfo) -> Unit,
     modifier: Modifier = Modifier,
+    onImportUrl: () -> Unit = {},
 ) {
     val settings = uiState.settings
     val selectedType = uiState.selectedType
