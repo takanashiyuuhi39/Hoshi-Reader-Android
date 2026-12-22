@@ -95,7 +95,7 @@ class AnkiRepositoryFetchTest {
     }
 
     @Test
-    fun fetchResetsEveryFormatWhilePreservingIdentityNameIconAndTags() = runBlocking {
+    fun fetchPreservesExistingBindingsAndInitializesOnlyUnconfiguredFormats() = runBlocking {
         val settingsRepository = InMemoryAnkiSettingsRepository(
             AnkiSettings(
                 cardFormats = listOf(
@@ -130,11 +130,11 @@ class AnkiRepositoryFetchTest {
                     id = "word",
                     name = "Word",
                     icon = AnkiFormatIcon.Circle,
-                    selectedDeckId = 2L,
-                    selectedDeckName = "Mining",
+                    selectedDeckId = 1L,
+                    selectedDeckName = "Default",
                     selectedNoteTypeId = 5L,
                     selectedNoteTypeName = "Basic",
-                    fieldMappings = emptyMap(),
+                    fieldMappings = mapOf("Front" to "custom"),
                     tags = "word-tag",
                 ),
                 AnkiCardFormat(
@@ -151,6 +151,27 @@ class AnkiRepositoryFetchTest {
             ),
             settingsRepository.current.cardFormats,
         )
+    }
+
+    @Test
+    fun refreshMatchesByIdThenNameAndDropsOnlyRemovedFields() {
+        val decks = listOf(AnkiDeck(2, "Mining"), AnkiDeck(3, "Renamed"))
+        val models = listOf(AnkiNoteType(5, "Lapis", listOf("Expression")),
+            AnkiNoteType(6, "Custom", listOf("Front", "Back", "Added")))
+        val format = AnkiCardFormat("1", "Word", selectedDeckId = 3, selectedDeckName = "Old",
+            selectedNoteTypeId = 6, selectedNoteTypeName = "Old",
+            fieldMappings = mapOf("Front" to "custom", "Back" to "", "Removed" to "old"))
+        val refreshed = format.refreshBindings(decks, models)
+        assertEquals(format.copy(selectedDeckName = "Renamed", selectedNoteTypeName = "Custom",
+            fieldMappings = format.fieldMappings - "Removed"), refreshed)
+        assertEquals(refreshed, refreshed.copy(selectedDeckId = 99, selectedNoteTypeId = 99).refreshBindings(decks, models))
+        val missingDeck = format.copy(selectedDeckId = 99).refreshBindings(decks, models)
+        assertEquals("Mining", missingDeck.selectedDeckName)
+        assertEquals(refreshed.fieldMappings, missingDeck.fieldMappings)
+        val missingModel = format.copy(selectedNoteTypeId = 99).refreshBindings(decks, models)
+        assertEquals("Renamed", missingModel.selectedDeckName)
+        assertEquals(mapOf("Expression" to "{expression}"), missingModel.fieldMappings)
+        assertEquals(emptyMap<String, String>(), missingModel.copy(fieldMappings = emptyMap()).refreshBindings(decks, models).fieldMappings)
     }
 
     @Test

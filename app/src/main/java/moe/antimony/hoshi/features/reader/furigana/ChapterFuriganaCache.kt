@@ -7,7 +7,7 @@ import java.util.concurrent.ExecutionException
 internal class ChapterFuriganaCache(private val maxBytes: Int = 4 * 1024 * 1024) {
     companion object {
         // Shared by generated chapters and persisted page boundaries.
-        private const val ALGORITHM_VERSION = "furigana-v7"
+        private const val ALGORITHM_VERSION = "furigana-v8"
         fun version(fingerprint: String?, overrides: String? = null): String {
             val base = if (fingerprint == null) "$ALGORITHM_VERSION-kuromoji" else "$ALGORITHM_VERSION-sudachi-$fingerprint"
             return if (overrides == null) base else "$base-overrides-$overrides"

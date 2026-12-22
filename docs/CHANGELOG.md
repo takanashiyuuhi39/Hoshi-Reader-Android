@@ -7,13 +7,15 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ### Added
 
-- In **Appearance → Text**, generate furigana for Japanese text, including contextual readings of 何, conversational readings of 明日 and 明後日, dates, times, ages and kanji numbers such as 五千円, in paginated, paragraph and continuous reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
+- After selecting a book search result, move between matches in the reader, return to where you started or close the controls to keep reading at the match.
+- In **Appearance → Text**, generate furigana for Japanese text, including contextual readings of 何 and 何時, conversational readings of 明日 and 明後日, dates, times, ages and kanji numbers such as 五千円, in paginated, paragraph and continuous reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
 - Choose **Correct furigana** from the lookup popup or selection menu to change or suppress readings for one occurrence, one book or all books, then search, edit or back up corrections in **Appearance → Text**.
 - In the dictionary library, paste a Yomitan index or ZIP link to download a dictionary and automatically detect its types.
 - Japanese profiles can download Japanese–Chinese and Japanese–Japanese Wiktionary, Jitendex 中文版, 日本語文型辞典, PixivLight and KANJIDIC English from the dictionary list.
 
 ### Changed
 
+- Refreshing Anki decks and note types keeps each card format’s available selections and mappings for fields that still exist.
 - The app appears as **Hoshi Yomi** on the home screen.
 
 ## [v1.6.0] - 2026-12-21

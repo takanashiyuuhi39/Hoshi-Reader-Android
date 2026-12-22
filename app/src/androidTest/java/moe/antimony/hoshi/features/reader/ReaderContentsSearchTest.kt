@@ -76,7 +76,7 @@ class ReaderContentsSearchTest {
                         currentPosition = currentPosition, progressDisplay = readerProgressDisplay(ContentLanguageProfile.English),
                         highlights = highlights.toList(), selectedTab = state.selectedGoToTab,
                         onSelectedTabChange = state::selectGoToTab, onChapterJump = { _, _ -> },
-                        onCharacterJump = {}, onSearchResultJump = { jump = it },
+                        onCharacterJump = {}, onSearchResultJump = { jump = it.result },
                         onHighlightJump = onHighlightJump, onHighlightDelete = onHighlightDelete, onGalleryImageSelected = {},
                         onDismiss = state::dismissGoTo,
                     )

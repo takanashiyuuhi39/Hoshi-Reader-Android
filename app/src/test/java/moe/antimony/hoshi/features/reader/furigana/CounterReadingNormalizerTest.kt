@@ -75,6 +75,17 @@ class CounterReadingNormalizerTest {
         assertEquals(name, CounterReadingNormalizer.normalize(listOf(name)).single())
     }
 
+    @Test fun timeSuffixMustBeContiguousAndCanSpanSeveralTokens() {
+        val stem = listOf(number("何"), counter("時", 1))
+        fun part(text: String, offset: Int) = FuriganaToken(text, null, "助詞", "*", offset)
+        fun reading(vararg suffix: FuriganaToken) = CounterReadingNormalizer.normalize(stem + suffix).first().reading
+        assertEquals("いつ", reading(part("だ", 2), part("って", 3)))
+        assertEquals("なんじ", reading(part("だ", 2), part("って", 4)))
+        assertEquals("なんじ", reading(part("か", 3)))
+        assertEquals("なんじ", reading(part("から", 2)))
+        assertEquals("いつ", reading(part("しか", 2)))
+    }
+
     @Test fun actualIpadic() = verifyTokenizer(KuromojiTokenizer())
 
     companion object {
@@ -88,6 +99,16 @@ class CounterReadingNormalizerTest {
         )
 
         internal fun verifyTokenizer(tokenizer: JapaneseFuriganaTokenizer) {
+            val timePrefixes = mapOf(
+                "何時か" to "いつか", "何時も" to "いつも", "何時しか" to "いつしか",
+                "何時の間にか" to "いつの", "何時の日か" to "いつの", "何時だって" to "いつだって",
+                "今何時" to "いまなんじ", "何時ですか" to "なんじですか", "何時半" to "なんじはん",
+                "何時頃" to "なんじごろ", "何時？" to "なんじ", "何時から" to "なんじから",
+            )
+            for ((text, expected) in timePrefixes) {
+                val reading = renderReading(text, tokenizer.readings(text), false)
+                assertEquals("$text $reading " + tokenizer.tokenize(text), expected, reading.take(expected.length))
+            }
             for (text in listOf("何をしていた", "何か言わなくては", "何も言わず", "何が", "何に", "何？",
                 "何する", "何へ", "何や", "何ほど", "何だけ", "何", "何 だ", "何、と")) {
                 assertEquals(text, RubySpan(0, 1, "なに"), tokenizer.readings(text).first())

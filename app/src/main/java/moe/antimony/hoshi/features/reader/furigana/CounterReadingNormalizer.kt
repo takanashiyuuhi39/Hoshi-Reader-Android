@@ -84,6 +84,18 @@ internal object CounterReadingNormalizer {
         }
     }
 
+    // Inspect tokens after the entire 何時 stem, including the split 何 + 時 form.
+    // Match complete particles so that 何時から stays a clock question.
+    private fun timeReading(tokens: List<FuriganaToken>, next: Int): String {
+        val suffix = tokens.getOrNull(next)?.takeIf { it.start == tokens[next - 1].end } ?: return "なんじ"
+        return when (suffix.surface) {
+            "か", "も", "しか", "の", "だって" -> "いつ"
+            "だ" -> if (tokens.getOrNull(next + 1)?.let { it.start == suffix.end && it.surface == "って" } == true)
+                "いつ" else "なんじ"
+            else -> "なんじ"
+        }
+    }
+
     private fun afterMonth(tokens: List<FuriganaToken>, index: Int): Boolean {
         val previous = tokens.getOrNull(index - 1) ?: return false
         if (previous.end != tokens[index].start) return false
@@ -124,6 +136,14 @@ internal object CounterReadingNormalizer {
                     surface = tokens.subList(i, next).joinToString("") { it.surface }
                 }
             }
+            // Core keeps 何時頃 together while IPADIC gives standalone 頃 the reading コロ.
+            if (surface == "何時") {
+                val around = tokens.getOrNull(next)
+                if (around != null && around.start == tokens[next - 1].end && around.surface == "頃") {
+                    surface += around.surface
+                    next++
+                }
+            }
             // Some dictionaries return digits and the suffix as a single token.
             val suffixReading = suffixReadings[first.surface.takeLast(1)]
             if (suffixReading != null && arabic.matches(first.surface.dropLast(1))) {
@@ -146,8 +166,8 @@ internal object CounterReadingNormalizer {
                 surface == "一日" -> first.reading?.takeIf {
                     first.surface == surface && it.isNotBlank() && it != "*"
                 } ?: "いちにち"
-                // Small splits the adverb 何時も into 何時 + も.
-                surface == "何時" && following?.surface == "も" && following.start == first.end -> null
+                surface == "何時頃" || surface == "何時ごろ" -> "なんじごろ"
+                surface == "何時" -> timeReading(tokens, next)
                 surface in special -> special[surface]
                 next > i + 1 -> regular(surface)
                 // Core can return a single lexical token even for 一回, 何本 or 三軒.

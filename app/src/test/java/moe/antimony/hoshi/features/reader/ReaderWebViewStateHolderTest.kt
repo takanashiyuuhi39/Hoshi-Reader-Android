@@ -1335,6 +1335,48 @@ class ReaderWebViewStateHolderTest {
     }
 
     @Test
+    fun searchNavigationKeepsOneOriginAcrossChaptersAndReturnsThroughExistingHistory() {
+        val holder = stateHolder()
+        val origin = ReaderChapterPosition(1, 0.35)
+        holder.jumpToWithHistory(origin)
+        holder.markWebViewRestored()
+        val hits = listOf(2, 3, 4).map { ReaderSearchResult(it, "", it * 10, "語", 0, 1, 1) }
+        val selection = ReaderSearchSelection("語", hits, 0)
+        fun land(match: ReaderSearchSelection) {
+            holder.jumpToSearchResult(ReaderChapterPosition(match.result.chapterIndex), 0, 1, match)
+            holder.markWebViewRestored()
+            assertEquals(match.activeIndex, holder.searchNavigation?.selection?.activeIndex)
+            assertEquals(origin, holder.searchNavigation?.originPosition)
+            assertEquals(origin, holder.backTargetPosition)
+        }
+        assertNull(selection.move(-1))
+        land(selection)
+        land(selection.move(1)!!)
+        land(selection.move(2)!!)
+        assertNull(holder.searchNavigation!!.selection.move(1))
+        land(holder.searchNavigation!!.selection.move(-1)!!)
+        assertEquals(origin, holder.navigateBackInJumpHistory())
+        assertEquals(origin, holder.readerPosition.displayedPosition)
+        assertNull(holder.searchNavigation)
+        assertEquals(ReaderChapterPosition(0), holder.backTargetPosition)
+        assertEquals(ReaderChapterPosition(3), holder.forwardTargetPosition)
+    }
+
+    @Test
+    fun closingSearchKeepsCurrentPositionAndCancelsPendingHighlight() {
+        val holder = stateHolder()
+        holder.markWebViewRestored()
+        val target = ReaderChapterPosition(1, 0.25)
+        val selection = ReaderSearchSelection("語", listOf(ReaderSearchResult(1, "", 4, "語", 0, 1, 1)), 0)
+        holder.jumpToSearchResult(target, 4, 1, selection)
+        holder.closeSearch()
+        holder.markWebViewRestored()
+        assertNull(holder.searchNavigation)
+        assertNull(holder.takeSearchHighlight(1, holder.webViewRestoreEpoch))
+        assertEquals(target, holder.readerPosition.displayedPosition)
+    }
+
+    @Test
     fun searchLandingWaitsForMatchingRestoreAndIsConsumedOnce() {
         val holder = stateHolder()
         holder.markWebViewRestored()

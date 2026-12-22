@@ -1,0 +1,71 @@
+name: Release Hoshi Yomi
+
+"on":
+  push:
+    tags: ["v*-furigana*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag for the selected commit, e.g. v1.6.0-furigana.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoshi-yomi-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'takanashiyuuhi39/Hoshi-Reader-Android'
+    uses: ./.github/workflows/android-ci.yml
+    secrets:
+      ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-debug
+          path: dist
+      - name: Verify the fixed debug certificate and create the checksum
+        working-directory: dist
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*-furigana[0-9A-Za-z._-]*$ ]]
+          git check-ref-format "refs/tags/$TAG"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" == "$GITHUB_SHA" ]]
+          fi
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs app-debug.apk > cert.txt
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: ccf4c66ad0825aedab442b727babf934409a9424d9d7a9524d75956129484f0d' cert.txt
+          "$tools/aapt" dump badging app-debug.apk > badging.txt
+          grep -q "^package: name='moe.antimony.hoshi.debug'" badging.txt
+          grep -Fxq "application-label:'Hoshi Yomi'" badging.txt
+          apk="Hoshi-Yomi-$TAG-debug.apk"
+          mv app-debug.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+      - name: Publish the verified APK and checksum
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          apk="Hoshi-Yomi-$TAG-debug.apk"
+          gh release create "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Hoshi Yomi $TAG" \
+            --notes "Fixed-signature debug build. [Usage and corresponding source](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/AUTO_FURIGANA.md) · GPL-3.0"

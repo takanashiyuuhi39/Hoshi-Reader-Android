@@ -32,6 +32,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.automirrored.rounded.Toc
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.FormatSize
@@ -80,6 +84,59 @@ import moe.antimony.hoshi.ui.HoshiFabAction
 import moe.antimony.hoshi.ui.HoshiFabVisibility
 import moe.antimony.hoshi.ui.HoshiFabMenuToggle
 import moe.antimony.hoshi.ui.HoshiFabMenuItem
+
+// Keep the search strip outside the WebView viewport, including in focus mode.
+@Composable
+internal fun ReaderSearchLayout(
+    selection: ReaderSearchSelection?,
+    colors: ReaderChromeColors,
+    enabled: Boolean,
+    onJump: (ReaderSearchSelection) -> Unit,
+    onReturn: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().weight(1f), content = content)
+        if (selection != null) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color(colors.menuContainer),
+                contentColor = Color(colors.menuContent),
+                border = BorderStroke(1.dp, Color(colors.menuBorder)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { selection.move(-1)?.let(onJump) },
+                        enabled = enabled && selection.activeIndex > 0,
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.reader_search_previous))
+                    }
+                    Text(
+                        text = (selection.activeIndex + 1).toString() + " / " + selection.results.size,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                    IconButton(
+                        onClick = { selection.move(1)?.let(onJump) },
+                        enabled = enabled && selection.activeIndex < selection.results.lastIndex,
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.reader_search_next))
+                    }
+                    TextButton(onClick = onReturn, enabled = enabled, modifier = Modifier.weight(1f, fill = false)) {
+                        Text(stringResource(R.string.reader_search_return), color = Color(colors.menuContent),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.action_close))
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun ReaderTopInfo(

@@ -355,6 +355,9 @@
     <string name="reader_contents_book_progress">全书 · %1$s</string>
     <string name="reader_contents_chapter_progress">本章 · %1$s</string>
     <string name="reader_go_to">内容</string>
+    <string name="reader_search_previous">上一个命中</string>
+    <string name="reader_search_next">下一个命中</string>
+    <string name="reader_search_return">返回原位</string>
     <string name="reader_search_in_book">在书中搜索</string>
     <string name="reader_searching">正在搜索…</string>
     <string name="reader_no_search_results">没有匹配结果</string>
@@ -779,8 +782,8 @@
     <string name="anki_selected_glossary_fallback">{selected-glossary} 默认值</string>
     <string name="anki_popup_selection_text_fallback">{popup-selection-text} 默认值</string>
     <string name="anki_fallback_hint">在查词弹窗中长按辞典名选用释义，再次长按取消。也可以直接选中文字。未选辞典或文字时，分别使用对应的默认值。</string>
-    <string name="anki_fetch_confirm_title">重置卡片格式？</string>
-    <string name="anki_fetch_confirm_message">获取牌组和模板会将每个卡片格式重置为默认牌组、首个模板及其默认字段映射。名称、图标和标签会保留。</string>
+    <string name="anki_fetch_confirm_title">刷新牌组和笔记类型？</string>
+    <string name="anki_fetch_confirm_message">保留仍可用的牌组、笔记类型和字段映射，移除已删除字段的映射。原牌组或笔记类型不存在时才使用默认选项。</string>
     <string name="anki_duplicate_scope_collection">全库</string>
     <string name="anki_duplicate_scope_deck" comment="Duplicate scope label, intentionally matching Anki deck selector label.">牌组</string>
     <string name="anki_duplicate_scope_deck_root">牌组根级</string>

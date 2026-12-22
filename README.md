@@ -1,3 +1,7 @@
+> [!NOTE]
+> **Hoshi Yomi** · Japanese auto-furigana and reading corrections for EPUBs. Based on [HuangAntimony/Hoshi-Reader-Android](https://github.com/HuangAntimony/Hoshi-Reader-Android) v1.6.0 under GPL-3.0.
+> [特色功能与使用指南](docs/AUTO_FURIGANA.md) · [Hoshi Yomi Releases](https://github.com/takanashiyuuhi39/Hoshi-Reader-Android/releases)
+
 <div align="center">
 
 # Hoshi Reader Android

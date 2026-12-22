@@ -254,6 +254,24 @@ internal fun Collection<String>.handlebarUsage(handlebar: String, settings: Anki
     glossaryFallback = settings.selectedGlossaryFallback == handlebar && any { it.referencesSelectedGlossary() },
 )
 
+internal fun AnkiCardFormat.refreshBindings(decks: List<AnkiDeck>, noteTypes: List<AnkiNoteType>): AnkiCardFormat {
+    val deck = decks.firstOrNull { it.id == selectedDeckId }
+        ?: decks.firstOrNull { it.name == selectedDeckName }
+        ?: decks.firstOrNull { !it.name.equals("Default", ignoreCase = true) }
+        ?: decks.first()
+    val previous = noteTypes.firstOrNull { it.id == selectedNoteTypeId }
+        ?: noteTypes.firstOrNull { it.name == selectedNoteTypeName }
+    val model = previous ?: noteTypes.first()
+    return copy(
+        selectedDeckId = deck.id,
+        selectedDeckName = deck.name,
+        selectedNoteTypeId = model.id,
+        selectedNoteTypeName = model.name,
+        fieldMappings = if (previous == null) AnkiFieldTemplates.defaultMappings(model)
+            else fieldMappings.activeAnkiFieldMappings(model),
+    )
+}
+
 internal fun Map<String, String>.activeAnkiFieldMappings(noteType: AnkiNoteType): Map<String, String> =
     noteType.fields.mapNotNull { field ->
         this[field]?.let { field to it }

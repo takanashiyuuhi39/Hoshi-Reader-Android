@@ -267,8 +267,27 @@ internal class ReaderWebViewStateHolder(
 
     private var pendingSearchHighlight: ReaderSearchHighlight? = null
 
-    fun jumpToSearchResult(position: ReaderChapterPosition, offset: Int, length: Int): ReaderChapterPosition {
-        if (!isCurrentDisplayedTarget(position, null)) recordJumpOrigin()
+    var searchNavigation by mutableStateOf<ReaderSearchNavigation?>(null)
+        private set
+
+    fun closeSearch() {
+        searchNavigation = null
+        pendingSearchHighlight = null
+    }
+
+    fun jumpToSearchResult(
+        position: ReaderChapterPosition,
+        offset: Int,
+        length: Int,
+        selection: ReaderSearchSelection? = null,
+    ): ReaderChapterPosition {
+        val current = searchNavigation
+        val origin = current?.originPosition ?: readerPosition.displayedPosition
+        val record = current?.recordedOrigin != true && position != origin
+        if (record) recordJumpOrigin(origin)
+        if (selection != null) {
+            searchNavigation = ReaderSearchNavigation(selection, origin, record || current?.recordedOrigin == true)
+        }
         readerPosition = readerPosition.jumpTo(position)
         pendingSearchHighlight = ReaderSearchHighlight(position.index, offset, length)
         // Even a result at the current position needs a fresh, token-guarded restore.
@@ -285,13 +304,13 @@ internal class ReaderWebViewStateHolder(
     }
 
     fun applySyncedBookmark(position: ReaderChapterPosition) {
-        pendingSearchHighlight = null
+        closeSearch()
         readerPosition = readerPosition.jumpTo(position)
         markWebViewRestoring()
     }
 
     fun jumpTo(position: ReaderChapterPosition, fragment: String? = null): ReaderChapterPosition {
-        pendingSearchHighlight = null
+        closeSearch()
         if (isCurrentDisplayedTarget(position, fragment)) {
             return readerPosition.displayedPosition
         }
@@ -308,6 +327,7 @@ internal class ReaderWebViewStateHolder(
     }
 
     fun navigateBackInJumpHistory(): ReaderChapterPosition? {
+        searchNavigation?.let { if (!it.recordedOrigin) return jumpTo(it.originPosition) }
         val target = backHistory.lastOrNull() ?: return null
         backHistory = backHistory.dropLast(1)
         forwardHistory = forwardHistory + readerPosition.displayedPosition
@@ -372,8 +392,8 @@ internal class ReaderWebViewStateHolder(
         return resizedExistingViewport
     }
 
-    private fun recordJumpOrigin() {
-        backHistory = backHistory + readerPosition.displayedPosition
+    private fun recordJumpOrigin(origin: ReaderChapterPosition = readerPosition.displayedPosition) {
+        backHistory = backHistory + origin
         forwardHistory = emptyList()
     }
 

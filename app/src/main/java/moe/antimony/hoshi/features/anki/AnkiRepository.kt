@@ -343,20 +343,9 @@ internal class AnkiRepository(
         settingsRepository.updateIfCurrent(profileId) { current ->
             if (current.connectionIdentity != currentSettings.connectionIdentity) return@updateIfCurrent current
             applied = true
-            val selectedDeck = decks.firstOrNull { !it.name.equals("Default", ignoreCase = true) }
-                ?: decks.first()
-            val selectedNoteType = noteTypes.first()
             val formats = current.cardFormats
                 .ifEmpty { listOf(defaultAnkiCardFormat(UUID.randomUUID().toString())) }
-                .map { format ->
-                    format.copy(
-                        selectedDeckId = selectedDeck.id,
-                        selectedDeckName = selectedDeck.name,
-                        selectedNoteTypeId = selectedNoteType.id,
-                        selectedNoteTypeName = selectedNoteType.name,
-                        fieldMappings = AnkiFieldTemplates.defaultMappings(selectedNoteType),
-                    )
-                }
+                .map { it.refreshBindings(decks, noteTypes) }
             current.copy(
                 cardFormats = formats,
                 availableDecks = decks,

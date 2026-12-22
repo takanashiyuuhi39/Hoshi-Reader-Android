@@ -15,6 +15,25 @@ internal data class ReaderSearchResult(
     val matchLength: Int,
 )
 
+internal data class ReaderSearchSelection(
+    val query: String,
+    val results: List<ReaderSearchResult>,
+    val activeIndex: Int,
+) {
+    val result get() = results[activeIndex]
+
+    fun move(delta: Int): ReaderSearchSelection? {
+        val index = activeIndex + delta
+        return if (index in results.indices) copy(activeIndex = index) else null
+    }
+}
+
+internal data class ReaderSearchNavigation(
+    val selection: ReaderSearchSelection,
+    val originPosition: ReaderChapterPosition,
+    val recordedOrigin: Boolean,
+)
+
 internal class ReaderSearchEngine(private val book: EpubBook) {
     private val paragraphs by lazy { buildParagraphs() }
 

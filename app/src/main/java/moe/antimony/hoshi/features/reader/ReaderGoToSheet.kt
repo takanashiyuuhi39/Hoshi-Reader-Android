@@ -99,12 +99,13 @@ internal fun ReaderGoToSheet(
     onSelectedTabChange: (ReaderGoToTab) -> Unit,
     onChapterJump: (ReaderChapterPosition, String?) -> Unit,
     onCharacterJump: (Int) -> Unit,
-    onSearchResultJump: (ReaderSearchResult) -> Unit,
+    onSearchResultJump: (ReaderSearchSelection) -> Unit,
     onHighlightJump: (ReaderHighlight) -> Unit,
     onHighlightDelete: (ReaderHighlight) -> Unit,
     onGalleryImageSelected: (String) -> Unit,
     onDismiss: () -> Unit,
     pageIndex: ReaderPageIndex? = null,
+    activeSearch: ReaderSearchSelection? = null,
 ) {
     var showJumpDialog by remember { mutableStateOf(false) }
     val searchEngine = remember(book) { ReaderSearchEngine(book) }
@@ -127,7 +128,13 @@ internal fun ReaderGoToSheet(
                     onJumpToCharacter = { showJumpDialog = true },
                     searchButton = {
                         transition.SearchButton(stringResource(R.string.reader_search_in_book)) {
-                            search = ReaderSearchSheetState()
+                            search = ReaderSearchSheetState().apply {
+                                if (activeSearch != null) {
+                                    query = activeSearch.query
+                                    submittedQuery = query
+                                    results = activeSearch.results
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -185,7 +192,10 @@ internal fun ReaderGoToSheet(
                 progressDisplay = progressDisplay,
                 totalCharacters = book.bookInfo.characterCount,
                 pageIndex = pageIndex,
-                onJump = onSearchResultJump,
+                onJump = { result ->
+                    val index = state.results.indexOfFirst { it === result }
+                    if (index >= 0) onSearchResultJump(ReaderSearchSelection(state.submittedQuery, state.results, index))
+                },
             )
         }
     }
@@ -308,6 +318,7 @@ private fun ColumnScope.ReaderBookSearchResults(
     if (query.isEmpty()) return
 
     LaunchedEffect(searchEngine, searchState.searchNonce, query) {
+        if (!searchState.searching) return@LaunchedEffect
         when (val searchResult = loadReaderSearchResults { withContext(Dispatchers.IO) { searchEngine.search(query) } }) {
             is ReaderSearchLoadResult.Success -> {
                 searchState.results = searchResult.value

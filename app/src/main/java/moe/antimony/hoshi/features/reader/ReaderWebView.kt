@@ -839,6 +839,29 @@ fun ReaderWebView(
             setLookupPopups(emptyList())
         }
     }
+    fun jumpToSearchMatch(selection: ReaderSearchSelection) {
+        val result = selection.result
+        closeLookupPopupsAndSelection()
+        clearSearchHighlight()
+        cancelReaderAutoPage()
+        val chapter = book.chapters[result.chapterIndex]
+        val chapterInfo = book.bookInfo.chapterInfo[chapter.href]
+        val offset = (result.character - (chapterInfo?.currentTotal ?: 0)).coerceAtLeast(0)
+        val count = chapterInfo?.chapterCount ?: 0
+        val target = ReaderChapterPosition(
+            index = result.chapterIndex,
+            progress = if (count > 0) (offset.toDouble() / count).coerceIn(0.0, 1.0) else 0.0,
+        )
+        val statistics = statisticsForSave()
+        pageMeasurementScheduler.onForegroundActivity()
+        val savedPosition = stateHolder.jumpToSearchResult(target, offset, result.matchLength, selection)
+        resetStatisticsBaseline()
+        saveReaderPosition(savedPosition, statistics)
+    }
+    fun returnFromSearch() {
+        closeLookupPopupsAndSelection()
+        navigateJumpBack()
+    }
     fun openFullscreenImage(sourceUrl: String) {
         openReaderFullscreenImage(
             sourceUrl = sourceUrl,
@@ -2089,7 +2112,9 @@ fun ReaderWebView(
     }
 
     BackHandler {
-        if (stateHolder.handleBackNavigation()) {
+        if (stateHolder.searchNavigation != null) {
+            returnFromSearch()
+        } else if (stateHolder.handleBackNavigation()) {
             closeReader()
         }
     }
@@ -2256,7 +2281,16 @@ fun ReaderWebView(
     SideEffect {
         backdropView?.syncChromeBackdrop(readerBackdrop, restoring = stateHolder.isWebViewRestoring)
     }
-    Box(
+    ReaderSearchLayout(
+        selection = stateHolder.searchNavigation?.selection,
+        colors = readerChromeColors(effectiveSettings, systemDarkTheme),
+        enabled = stateHolder.canAcceptReaderNavigationInput() && !applyingBookmark && !bookDeleted,
+        onJump = ::jumpToSearchMatch,
+        onReturn = ::returnFromSearch,
+        onClose = {
+            stateHolder.closeSearch()
+            clearSearchHighlight()
+        },
         modifier = modifier
             .fillMaxSize()
             .then(pageSheet.modifier)
@@ -2543,7 +2577,7 @@ fun ReaderWebView(
             layout = chromeLayout,
             progressDisplay = progressDisplay,
             colors = readerChromeColors(effectiveSettings, systemDarkTheme),
-            onClose = ::closeReader,
+            onClose = { if (stateHolder.searchNavigation != null) returnFromSearch() else closeReader() },
             onMenu = stateHolder::toggleReaderMenu,
             menuExpanded = showReaderMenu,
             onDismissMenu = stateHolder::dismissReaderMenu,
@@ -2636,23 +2670,9 @@ fun ReaderWebView(
                     jumpToPositionWithHistory(book.chapterPositionForCharacter(count), null)
                     stateHolder.dismissGoTo()
                 },
-                onSearchResultJump = { result ->
-                    closeLookupPopupsAndSelection()
-                    clearSearchHighlight()
-                    cancelReaderAutoPage()
-                    val chapter = book.chapters[result.chapterIndex]
-                    val chapterInfo = book.bookInfo.chapterInfo[chapter.href]
-                    val offset = (result.character - (chapterInfo?.currentTotal ?: 0)).coerceAtLeast(0)
-                    val count = chapterInfo?.chapterCount ?: 0
-                    val target = ReaderChapterPosition(
-                        index = result.chapterIndex,
-                        progress = if (count > 0) (offset.toDouble() / count).coerceIn(0.0, 1.0) else 0.0,
-                    )
-                    val statistics = statisticsForSave()
-                    pageMeasurementScheduler.onForegroundActivity()
-                    val savedPosition = stateHolder.jumpToSearchResult(target, offset, result.matchLength)
-                    resetStatisticsBaseline()
-                    saveReaderPosition(savedPosition, statistics)
+                activeSearch = stateHolder.searchNavigation?.selection,
+                onSearchResultJump = { selection ->
+                    jumpToSearchMatch(selection)
                     stateHolder.dismissGoTo()
                 },
                 onHighlightJump = { highlight ->
