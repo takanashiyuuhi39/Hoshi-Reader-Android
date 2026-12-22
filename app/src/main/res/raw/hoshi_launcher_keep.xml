@@ -1,0 +1,3 @@
+<!-- Keep standalone bitmaps for clients that request flat icons. API 26+ launchers use the adaptive XML. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@mipmap/ic_launcher_legacy,@mipmap/ic_launcher_round_legacy" />
