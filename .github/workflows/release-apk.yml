@@ -5,6 +5,7 @@ name: Release APK
   push:
     tags:
       - "v*"
+      - "!v*-furigana*"
   workflow_dispatch:
     inputs:
       tag_name:

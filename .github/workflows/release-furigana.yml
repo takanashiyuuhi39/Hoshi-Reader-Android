@@ -20,6 +20,10 @@ concurrency:
 jobs:
   build:
     if: github.repository == 'takanashiyuuhi39/Hoshi-Reader-Android'
+    # GitHub checks the permission ceiling even for the skipped publish-preview job.
+    # The called workflow still restricts test-and-lint to contents: read.
+    permissions:
+      contents: write
     uses: ./.github/workflows/android-ci.yml
     secrets:
       ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
