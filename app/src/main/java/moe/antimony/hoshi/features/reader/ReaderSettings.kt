@@ -102,6 +102,7 @@ data class ReaderSettings(
     val forceKuromoji: Boolean = false,
     val distinguishAutoFurigana: Boolean = true,
     @Transient val sudachiFingerprint: String? = null,
+    @Transient val overrideFingerprint: String? = null,
     val furiganaMode: FuriganaMode = FuriganaMode.Off,
     val viewMode: ReaderViewMode = ReaderViewMode.Paginated,
     val disablePageSwipes: Boolean = false,

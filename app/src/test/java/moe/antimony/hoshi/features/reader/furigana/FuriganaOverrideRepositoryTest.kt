@@ -1,0 +1,55 @@
+package moe.antimony.hoshi.features.reader.furigana
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class FuriganaOverrideRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test fun updatesPersistAcrossRestartAndDoNotLeakAcrossBooks() = runBlocking {
+        val store = FuriganaOverrideRepository(folder.root, Dispatchers.IO, this)
+        store.save("甲", "コウ", null)
+        val global = store.rules.value.single()
+        assertEquals("こう", global.reading)
+        val before = store.forBook("other").first().fingerprint
+        store.save("甲", "きのえ", "book")
+        store.save("甲", "", "book")
+        assertEquals(2, store.rules.value.size)
+        assertEquals(before, store.forBook("other").first().fingerprint)
+        assertNotEquals(before, store.forBook("book").first().fingerprint)
+        val reopened = FuriganaOverrideRepository(folder.root, Dispatchers.IO, this)
+        assertEquals(store.rules.value, reopened.snapshot())
+        reopened.save("後にした", "あとにした", null, global.id)
+        assertEquals("後にした", reopened.rules.value.single { it.id == global.id }.surface)
+        reopened.delete(global.id)
+        assertEquals("", reopened.rules.value.single().reading)
+        assertEquals(listOf("overrides.json"), File(folder.root, "furigana").list()?.toList())
+    }
+
+    @Test fun backupMergesByScopeAndInvalidImportLeavesExistingBytesUntouched() = runBlocking {
+        val store = FuriganaOverrideRepository(folder.root, Dispatchers.IO, this)
+        store.save("甲", "こう", null)
+        val out = ByteArrayOutputStream()
+        store.exportJson { out }
+        store.save("甲", "か", null)
+        store.save("甲", "", "a")
+        store.importJson { out.toByteArray().inputStream() }
+        assertEquals(setOf("こう", ""), store.rules.value.map { it.reading }.toSet())
+        val file = File(folder.root, "furigana/overrides.json")
+        val before = file.readText()
+        for (bad in listOf("{", before.replace("こう", "<rt>"))) {
+            val result = runCatching { store.importJson { bad.byteInputStream() } }
+            assertTrue(result.isFailure)
+            assertEquals(before, file.readText())
+        }
+    }
+}

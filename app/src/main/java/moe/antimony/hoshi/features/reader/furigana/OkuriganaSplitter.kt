@@ -4,7 +4,7 @@ internal data class RubySpan(val start: Int, val end: Int, val reading: String)
 
 internal fun Char.isKanji(): Boolean = this in '\u4e00'..'\u9fff' || this in '\u3400'..'\u4dbf' || this == '々'
 
-private fun String.hiragana(): String = buildString(length) {
+internal fun String.hiragana(): String = buildString(length) {
     for (c in this@hiragana) append(if (c in 'ァ'..'ヶ') c - 0x60 else c)
 }
 

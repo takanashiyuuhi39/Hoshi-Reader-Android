@@ -8,6 +8,33 @@ class FuriganaHtmlInjectorTest {
     private fun ruby(base: String, reading: String) =
         """<ruby class="hoshi-auto-furigana">$base<rt>$reading</rt></ruby>"""
 
+    @Test fun overridesPreservePublisherRubyWhitespaceAndAutomaticGaps() {
+        val matcher = FuriganaOverrideMatcher(listOf(
+            FuriganaOverrideRule("1", "甲", "こう", null, 1),
+            FuriganaOverrideRule("2", "後にした", "あとにした", "a", 1),
+            FuriganaOverrideRule("3", "乙", "", null, 1),
+        ), "a")
+        val injector = FuriganaHtmlInjector(matcher) {
+            assertEquals("茶", it.trimEnd())
+            listOf(RubySpan(0, 1, "ちゃ"))
+        }
+        val prefix = "<html><body>  &amp;\r\n<ruby><b>甲</b><rp>(</rp><rt>きのえ</rt></ruby>"
+        val suffix = "&#160;<br/></body></html>"
+        val input = prefix + "茶後にした甲乙茶" + suffix
+        val expected = prefix + ruby("茶", "ちゃ") + ruby("後", "あと") + "にした" +
+            ruby("甲", "こう") + "乙" + ruby("茶", "ちゃ") + suffix
+        assertEquals(expected, injector.inject(input, true))
+        assertEquals(expected, injector.inject(expected, true))
+    }
+
+    @Test fun correctionSurvivesEntitiesAndAutomaticChunkBoundaries() {
+        val rules = listOf(FuriganaOverrideRule("1", "後にした", "あとにした", null, 1))
+        val injector = FuriganaHtmlInjector(FuriganaOverrideMatcher(rules, "a")) { error("unexpected tokenization") }
+        val prefix = "<p>&amp;" + "あ".repeat(2046)
+        assertEquals(prefix + ruby("&#x5F8C;", "あと") + "にした</p>",
+            injector.inject(prefix + "&#x5F8C;にした</p>", false))
+    }
+
     @Test fun realDictionaryPreservesSourceAndOffsets() {
         val injector = FuriganaHtmlInjector(KuromojiTokenizer()::readings)
         val prefix = "<?xml version='1.0'?>\r\n<html xmlns='http://www.w3.org/1999/xhtml'><body>  𠮟&amp;\t"

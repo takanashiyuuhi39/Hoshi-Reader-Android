@@ -82,6 +82,7 @@ import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.BookEntry
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
+import moe.antimony.hoshi.features.reader.furigana.FuriganaOverrideEditor
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.epub.HighlightColor
@@ -281,12 +282,20 @@ fun ReaderWebView(
             ttsLookupPause.clear()
         }
     }
-    val sudachi = if (readerSettings.autoFuriganaEnabled && !readerSettings.forceKuromoji &&
-        readerSettings.viewMode == ReaderViewMode.Paginated && contentLanguageProfile == ContentLanguageProfile.Japanese
-    ) appContainer.sudachi else null
+    val autoEnabled = readerSettings.autoFuriganaEnabled && readerSettings.viewMode == ReaderViewMode.Paginated &&
+        contentLanguageProfile == ContentLanguageProfile.Japanese
+    var correction by remember(book) { mutableStateOf<String?>(null) }
+    val matcher = if (autoEnabled) {
+        remember(appContainer, bookId) { appContainer.furiganaOverrides.forBook(bookId) }
+            .collectAsStateWithLifecycle(initialValue = null).value
+    } else null
+    val sudachi = if (autoEnabled && !readerSettings.forceKuromoji) appContainer.sudachi else null
     val fingerprint = sudachi?.manager?.state?.collectAsStateWithLifecycle()?.value?.fingerprint
-    LaunchedEffect(stateHolder, readerSettings, stateHolder.showAppearance, fingerprint) {
-        stateHolder.syncSettings(readerSettings.copy(sudachiFingerprint = fingerprint))
+    LaunchedEffect(stateHolder, readerSettings, stateHolder.showAppearance, fingerprint, matcher?.fingerprint) {
+        stateHolder.syncSettings(
+            readerSettings.copy(sudachiFingerprint = fingerprint, overrideFingerprint = matcher?.fingerprint),
+            matcher,
+        )
     }
     var dictionarySettings by remember { mutableStateOf(DictionarySettings()) }
     var audioSettings by remember { mutableStateOf(AudioSettings()) }
@@ -320,8 +329,10 @@ fun ReaderWebView(
     val autoFurigana = if (effectiveSettings.autoFuriganaEnabled &&
         effectiveSettings.viewMode == ReaderViewMode.Paginated && contentLanguageProfile == ContentLanguageProfile.Japanese
     ) {
-        remember(book, appContainer, effectiveSettings.sudachiFingerprint) {
-            AutoFuriganaEngine.create(appContainer.kuromoji, sudachi?.manager, effectiveSettings.sudachiFingerprint) { error ->
+        remember(book, appContainer, effectiveSettings.sudachiFingerprint, effectiveSettings.overrideFingerprint) {
+            AutoFuriganaEngine.create(
+                appContainer.kuromoji, sudachi?.manager, effectiveSettings.sudachiFingerprint, stateHolder.overrides,
+            ) { error ->
                 ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.reader_auto_furigana_failed), error)
             }
         }
@@ -2408,6 +2419,7 @@ fun ReaderWebView(
                             onHighlightChanged = ::changeHighlight,
                             ttsEnabled = ttsEnabled,
                             onTtsReplacementSelected = { selection -> if (ttsEnabled) ttsSelection = selection },
+                            onCorrectFurigana = if (autoEnabled) ({ text -> correction = text }) else null,
                             readerPopupBridgeHolder = readerPopupBridgeHolder,
                             readerPopupResourceHandler = readerPopupResourceHandler,
                             readerPopupFrames = readerLookupPopupPayloads,
@@ -2563,8 +2575,12 @@ fun ReaderWebView(
             } else null,
             scrubbing = scrubbing,
         )
+        correction?.takeIf { autoEnabled }?.let { selected ->
+            FuriganaOverrideEditor(bookId, readerSettings.forceKuromoji, selected) { correction = null }
+        }
         if (showAppearance) {
             ReaderAppearanceSheet(
+                bookId = bookId,
                 settings = readerSettings,
                 progressDisplay = progressDisplay,
                 onSettingsChange = onReaderSettingsChange,

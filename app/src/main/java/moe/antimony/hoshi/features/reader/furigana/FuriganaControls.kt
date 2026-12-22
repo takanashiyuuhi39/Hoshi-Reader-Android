@@ -23,7 +23,7 @@ import moe.antimony.hoshi.ui.HoshiAlertDialog as AlertDialog
 import moe.antimony.hoshi.ui.asString
 
 @Composable
-internal fun FuriganaControls(forceKuromoji: Boolean, onForce: (Boolean) -> Unit) {
+internal fun FuriganaControls(bookId: String?, forceKuromoji: Boolean, onForce: (Boolean) -> Unit) {
     val repository = LocalHoshiUiDependencies.current.sudachi
     val dictionary by repository.manager.state.collectAsStateWithLifecycle()
     val operation by repository.operation.collectAsStateWithLifecycle()
@@ -43,6 +43,7 @@ internal fun FuriganaControls(forceKuromoji: Boolean, onForce: (Boolean) -> Unit
         supportingContent = { Text(engine) },
         onClick = { show = true },
     )
+    FuriganaOverrideControls(bookId, forceKuromoji)
     if (!show) return
     AlertDialog(
         onDismissRequest = { show = false },

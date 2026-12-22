@@ -15,6 +15,7 @@ import moe.antimony.hoshi.features.backup.HoshiBackupRepository
 import moe.antimony.hoshi.features.dictionary.DictionarySettingsRepository
 import moe.antimony.hoshi.features.reader.ReaderBookDocumentCache
 import moe.antimony.hoshi.features.reader.furigana.KuromojiTokenizer
+import moe.antimony.hoshi.features.reader.furigana.FuriganaOverrideRepository
 import moe.antimony.hoshi.features.reader.furigana.SudachiRepository
 import moe.antimony.hoshi.features.reader.ReaderPageCountRepository
 import moe.antimony.hoshi.features.reader.ReaderFontManager
@@ -52,6 +53,7 @@ internal class HoshiUiDependencies @Inject constructor(
     private val updateSettingsRepositoryProvider: Lazy<UpdateSettingsRepository>,
     private val updateDownloadStoreProvider: Lazy<UpdateDownloadStore>,
     private val epubBookParserProvider: Lazy<EpubBookParser>,
+    private val overrideProvider: Lazy<FuriganaOverrideRepository>,
     private val sudachiProvider: Lazy<SudachiRepository>,
     private val kuromojiProvider: Lazy<KuromojiTokenizer>,
     private val readerBookDocumentCacheProvider: Lazy<ReaderBookDocumentCache>,
@@ -85,6 +87,7 @@ internal class HoshiUiDependencies @Inject constructor(
     val updateSettingsRepository: UpdateSettingsRepository get() = updateSettingsRepositoryProvider.get()
     val updateDownloadStore: UpdateDownloadStore get() = updateDownloadStoreProvider.get()
     val epubBookParser: EpubBookParser get() = epubBookParserProvider.get()
+    val furiganaOverrides get() = overrideProvider.get()
     val sudachi get() = sudachiProvider.get()
     val kuromoji get() = kuromojiProvider.get()
     val readerBookDocumentCache get() = readerBookDocumentCacheProvider.get()

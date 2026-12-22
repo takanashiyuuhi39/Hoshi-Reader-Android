@@ -115,6 +115,7 @@ internal fun ChapterWebView(
     onHighlightChanged: (HighlightColor, String, ReaderHighlightResult) -> Unit,
     ttsEnabled: Boolean = false,
     onTtsReplacementSelected: (ReaderSelectionData) -> Unit = {},
+    onCorrectFurigana: ((String) -> Unit)? = null,
     readerPopupBridgeHolder: ReaderLookupPopupBridgeCallbackHolder,
     readerPopupResourceHandler: ReaderLookupPopupResourceHandler,
     readerPopupFrames: List<ReaderLookupPopupFramePayload>,
@@ -373,6 +374,7 @@ internal fun ChapterWebView(
                 )
             }
             webView.ttsEnabled = ttsEnabled
+            webView.onCorrectFurigana = onCorrectFurigana
             webView.updateNativePopupTheme(nativePopupDark, nativePopupEInk, nativePopupSurfaces.overlay.toArgb(), nativePopupSurfaces.outline.toArgb())
             fun selectAt(x: Float, y: Float, onBlankTap: () -> Unit) {
                 val density = webView.resources.displayMetrics.density
@@ -740,6 +742,22 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
             nativeSelectionActionMode?.invalidate()
         }
     var onTtsReplacementSelected: (ReaderSelectionData) -> Unit = {}
+    var onCorrectFurigana: ((String) -> Unit)? = null
+        set(value) {
+            val changed = (field == null) != (value == null)
+            field = value
+            if (changed) nativeSelectionActionMode?.invalidate()
+        }
+
+    fun captureFuriganaSelection(mode: ActionMode) {
+        evaluateJavascript(ReaderSelectionCommand.NativeContext.source) { result ->
+            val selection = ReaderSelectionBridgePayload.fromJson(result.orEmpty()) ?: return@evaluateJavascript
+            if (selection.text.isBlank()) return@evaluateJavascript
+            mode.finish()
+            onCorrectFurigana?.invoke(selection.text)
+        }
+    }
+
     fun captureTtsReplacementSelection(mode: ActionMode) {
         if (!ttsEnabled) return
         evaluateJavascript(ReaderSelectionCommand.NativeContext.source) { result ->
@@ -1122,6 +1140,7 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
         readerTouchListenerKey = null
         clearNativeSelectionState()
         onTtsReplacementSelected = {}
+        onCorrectFurigana = null
         onHighlightChanged = { _, _, _ -> }
     }
 }
@@ -1146,6 +1165,10 @@ private class ReaderHighlightActionModeCallback(
     }
 
     override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+        if (item.itemId == furiganaItemId) {
+            webView.captureFuriganaSelection(mode)
+            return true
+        }
         if (item.itemId == 0x484920) {
             webView.captureTtsReplacementSelection(mode)
             return true
@@ -1177,7 +1200,14 @@ private class ReaderHighlightActionModeCallback(
         webView.setNativeSelectionContentRect(outRect)
     }
 
+    private val furiganaItemId = 0x484921
+
     private fun addHighlightMenu(menu: Menu) {
+        if (webView.onCorrectFurigana == null) menu.removeItem(furiganaItemId)
+        else if (menu.findItem(furiganaItemId) == null) {
+            menu.add(ReaderHighlightSelectionMenu.groupId, furiganaItemId, 2, R.string.furigana_correct)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        }
         if (!webView.ttsEnabled) menu.removeItem(0x484920)
         else if (menu.findItem(0x484920) == null) menu.add(ReaderHighlightSelectionMenu.groupId, 0x484920, 1, R.string.tts_replace).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         if (menu.findItem(ReaderHighlightSelectionMenu.parentItemId) != null) return

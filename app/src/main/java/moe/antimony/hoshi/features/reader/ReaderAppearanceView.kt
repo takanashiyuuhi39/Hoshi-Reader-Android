@@ -125,6 +125,7 @@ internal fun ReaderAppearanceSheet(
     onSasayakiSettingsChange: ((SasayakiSettings) -> SasayakiSettings) -> Unit,
     fontManager: ReaderFontManager,
     onDismiss: () -> Unit,
+    bookId: String? = null,
     viewModel: ReaderAppearanceViewModel = hiltViewModel(),
 ) {
     ReaderBottomPanel(
@@ -136,6 +137,7 @@ internal fun ReaderAppearanceSheet(
         SettingsContent(sasayakiSettings, Modifier.fillMaxWidth().weight(1f), onRetrySasayakiSettings) { confirmedSasayakiSettings ->
             ReaderAppearanceContent(
                 settings = settings,
+                bookId = bookId,
                 progressDisplay = progressDisplay,
                 onSettingsChange = onSettingsChange,
                 sasayakiSettings = confirmedSasayakiSettings,
@@ -151,6 +153,7 @@ internal fun ReaderAppearanceSheet(
 
 @Composable
 private fun ReaderAppearanceContent(
+    bookId: String? = null,
     settings: ReaderSettings,
     modifier: Modifier = Modifier,
     progressDisplay: ReaderProgressDisplay = ReaderProgressDisplay.characters(),
@@ -242,7 +245,7 @@ private fun ReaderAppearanceContent(
                                         onSettingsChange { it.copy(distinguishAutoFurigana = checked) }
                                     },
                                 )
-                                FuriganaControls(settings.forceKuromoji) { force ->
+                                FuriganaControls(bookId, settings.forceKuromoji) { force ->
                                     onSettingsChange { it.copy(forceKuromoji = force) }
                                 }
                             }

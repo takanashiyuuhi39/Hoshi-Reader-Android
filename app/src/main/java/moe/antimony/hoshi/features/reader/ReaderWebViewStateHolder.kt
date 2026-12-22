@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import moe.antimony.hoshi.features.dictionary.LookupPopupItem
+import moe.antimony.hoshi.features.reader.furigana.FuriganaOverrideMatcher
 import moe.antimony.hoshi.features.sasayaki.SasayakiSheetTab
 
 private const val AppearancePreviewDelayMs = 250L
@@ -86,14 +87,20 @@ internal class ReaderWebViewStateHolder(
     val sasayakiLookupPause = ReaderLookupPauseState()
     val ttsLookupPause = ReaderLookupPauseState()
 
-    suspend fun syncSettings(settings: ReaderSettings) {
+    var overrides: FuriganaOverrideMatcher? by mutableStateOf(null)
+        private set
+
+    suspend fun syncSettings(settings: ReaderSettings, matcher: FuriganaOverrideMatcher? = null) {
         val shouldReloadContent = effectiveSettings.readerContentReloadKey() != settings.readerContentReloadKey()
         val safeAreaChanged = effectiveSettings.topSafeAreaDp != settings.topSafeAreaDp ||
             effectiveSettings.bottomSafeAreaDp != settings.bottomSafeAreaDp
-        if (showAppearance && (shouldReloadContent || safeAreaChanged)) {
+        if (showAppearance && settings.overrideFingerprint == effectiveSettings.overrideFingerprint &&
+            (shouldReloadContent || safeAreaChanged)
+        ) {
             // The settings effect cancels this wait on the next edit and flushes on sheet dismissal.
             delay(AppearancePreviewDelayMs)
         }
+        overrides = matcher
         effectiveSettings = settings
         if (shouldReloadContent) {
             prepareReloadAtDisplayedPosition()
@@ -382,6 +389,7 @@ internal data class ReaderContentReloadKey(
     val fontSize: Int,
     val autoFuriganaEnabled: Boolean,
     val sudachiFingerprint: String?,
+    val overrideFingerprint: String?,
     val furiganaMode: FuriganaMode,
     val viewMode: ReaderViewMode,
     val paragraphMode: Boolean,
@@ -407,6 +415,7 @@ internal fun ReaderSettings.readerContentReloadKey(): ReaderContentReloadKey =
         selectedFontVariantId = selectedFontVariantId,
         fontSize = fontSize,
         autoFuriganaEnabled = autoFuriganaEnabled && viewMode == ReaderViewMode.Paginated,
+        overrideFingerprint = overrideFingerprint.takeIf { autoFuriganaEnabled && viewMode == ReaderViewMode.Paginated },
         sudachiFingerprint = sudachiFingerprint.takeIf { autoFuriganaEnabled && !forceKuromoji && viewMode == ReaderViewMode.Paginated },
         furiganaMode = furiganaMode,
         viewMode = viewMode,

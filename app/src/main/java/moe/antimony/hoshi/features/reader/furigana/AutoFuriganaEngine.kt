@@ -15,16 +15,26 @@ internal class AutoFuriganaEngine(
             builtin: JapaneseFuriganaTokenizer,
             manager: SudachiDictManager?,
             fingerprint: String?,
+            overrides: FuriganaOverrideMatcher? = null,
             report: (Exception) -> Unit,
         ): AutoFuriganaEngine {
-            val kuromoji = AutoFuriganaEngine(FuriganaHtmlInjector(builtin::readings), reportFailure = report)
+            val kuromoji = AutoFuriganaEngine(FuriganaHtmlInjector(overrides, builtin::readings), reportFailure = report)
             if (manager == null || fingerprint == null) return kuromoji
             val selected = manager.tokenizer(fingerprint)
-            return AutoFuriganaEngine(FuriganaHtmlInjector(selected::readings), fingerprint, kuromoji, report)
+            return AutoFuriganaEngine(FuriganaHtmlInjector(overrides, selected::readings), fingerprint, kuromoji, report)
         }
     }
 
-    internal val version = ChapterFuriganaCache.version(fingerprint)
+    internal val version = ChapterFuriganaCache.version(fingerprint, injector.overrideFingerprint)
+
+    fun suggest(text: String): String = try {
+        renderReading(text, injector.spans(text), preview = false).hiragana().filter { it in 'ぁ'..'ゖ' || it == 'ー' }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        fallback?.suggest(text) ?: throw error
+    }
+
     private val cache = ChapterFuriganaCache()
 
     // A failed foreground request falls back to the book. A failed measurement must

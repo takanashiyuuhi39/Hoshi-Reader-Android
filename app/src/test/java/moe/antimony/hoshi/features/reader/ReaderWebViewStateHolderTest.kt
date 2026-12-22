@@ -687,6 +687,21 @@ class ReaderWebViewStateHolderTest {
     }
 
     @Test
+    fun overrideChangesRefreshOnceAtDisplayedPosition() = runTest {
+        val initial = ReaderSettings(autoFuriganaEnabled = true)
+        val holder = ReaderWebViewStateHolder(initial, ReaderChapterPosition(1, 0.0))
+        holder.markWebViewRestored()
+        holder.recordDisplayedProgress(0.35)
+        val epoch = holder.webViewRestoreEpoch
+        val changed = initial.copy(overrideFingerprint = "corrected")
+        holder.syncSettings(changed)
+        assertEquals(ReaderChapterPosition(1, 0.35), holder.readerPosition.loadPosition)
+        assertTrue(holder.isWebViewRestoring)
+        holder.syncSettings(changed)
+        assertEquals(epoch + 1, holder.webViewRestoreEpoch)
+    }
+
+    @Test
     fun syncedLayoutSettingsReloadAtDisplayedPosition() = runTest {
         val holder = stateHolder(initialIndex = 1)
         holder.markWebViewRestored()
