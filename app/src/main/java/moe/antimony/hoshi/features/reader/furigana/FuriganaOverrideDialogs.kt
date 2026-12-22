@@ -51,20 +51,30 @@ import moe.antimony.hoshi.ui.withErrorDetails
 private fun Exception.overrideError() = UiText.Resource(R.string.furigana_override_error).withErrorDetails(this)
 
 @Composable
-private fun ScopePicker(bookId: String?, local: Boolean, change: (Boolean) -> Unit) {
+private fun scopeName(scope: OverrideScope) = stringResource(when (scope) {
+    OverrideScope.Occurrence -> R.string.furigana_occurrence
+    OverrideScope.Book -> R.string.furigana_this_book
+    OverrideScope.Global -> R.string.furigana_global
+})
+
+@Composable
+private fun ScopePicker(
+    bookId: String?, selected: OverrideScope, allowOccurrence: Boolean, change: (OverrideScope) -> Unit,
+) {
     if (bookId == null) {
         Text(stringResource(R.string.furigana_global))
         return
     }
     Row(Modifier.fillMaxWidth()) {
-        for (book in listOf(true, false)) {
+        for (option in OverrideScope.entries) {
+            if (option == OverrideScope.Occurrence && !allowOccurrence) continue
             Row(
-                Modifier.weight(1f).selectable(local == book) { change(book) }.padding(vertical = 10.dp),
+                Modifier.weight(1f).selectable(selected == option) { change(option) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                RadioButton(selected = local == book, onClick = null)
-                Text(stringResource(if (book) R.string.furigana_this_book else R.string.furigana_global))
+                RadioButton(selected = selected == option, onClick = null)
+                Text(scopeName(option))
             }
         }
     }
@@ -76,7 +86,12 @@ internal fun FuriganaOverrideEditor(
     forceKuromoji: Boolean,
     selected: String,
     editing: FuriganaOverrideRule? = null,
-    defaultLocal: Boolean = bookId != null,
+    anchor: FuriganaAnchor? = editing?.anchor,
+    defaultScope: OverrideScope = when {
+        anchor != null -> OverrideScope.Occurrence
+        bookId != null -> OverrideScope.Book
+        else -> OverrideScope.Global
+    },
     dismiss: () -> Unit,
 ) {
     val dependencies = LocalHoshiUiDependencies.current
@@ -85,26 +100,27 @@ internal fun FuriganaOverrideEditor(
     val scope = rememberCoroutineScope()
     var surface by rememberSaveable { mutableStateOf(selected) }
     var reading by rememberSaveable { mutableStateOf(editing?.reading.orEmpty()) }
-    var local by rememberSaveable { mutableStateOf(defaultLocal) }
+    var targetScope by rememberSaveable { mutableStateOf(defaultScope) }
+    val position = anchor.takeIf { targetScope == OverrideScope.Occurrence }
     var manual by rememberSaveable { mutableStateOf(editing != null) }
     var loading by remember { mutableStateOf(!manual && selected.isNotBlank()) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<UiText?>(null) }
     val sudachi = if (forceKuromoji) null else dependencies.sudachi.manager
     val hash = sudachi?.state?.collectAsStateWithLifecycle()?.value?.fingerprint
-    LaunchedEffect(surface, local, manual, hash) {
+    LaunchedEffect(surface, targetScope, manual, hash) {
         if (manual || surface.isBlank()) {
             loading = false
             if (!manual) reading = ""
             return@LaunchedEffect
         }
         val text = surface
-        val target = if (local) bookId else null
+        val target = bookId.takeUnless { targetScope == OverrideScope.Global }
         loading = true
         try {
             val suggested = withContext(Dispatchers.Default) {
                 val rules = FuriganaOverrideMatcher(repository.snapshot(), target)
-                rules.exact(text)?.reading ?: AutoFuriganaEngine.create(
+                rules.exact(text, position)?.reading ?: AutoFuriganaEngine.create(
                     dependencies.kuromoji, sudachi, hash, rules,
                 ) { throw it }.suggest(text)
             }
@@ -139,7 +155,7 @@ internal fun FuriganaOverrideEditor(
                     else -> renderReading(surface, overrideSpans(surface, kana), preview = true)
                 }, color = if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.furigana_scope), style = MaterialTheme.typography.labelLarge)
-                ScopePicker(bookId, local) { if (!saving) local = it }
+                ScopePicker(bookId, targetScope, anchor != null) { if (!saving) targetScope = it }
                 error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -149,7 +165,7 @@ internal fun FuriganaOverrideEditor(
             saving = true
             scope.launch {
                 try {
-                    repository.save(surface, kana, if (local) bookId else null, editing?.id)
+                    repository.save(surface, kana, bookId.takeUnless { targetScope == OverrideScope.Global }, editing?.id, position)
                     Toast.makeText(context, R.string.furigana_saved, Toast.LENGTH_SHORT).show()
                     dismiss()
                 } catch (cancelled: CancellationException) {
@@ -177,7 +193,9 @@ internal fun FuriganaOverrideControls(bookId: String?, forceKuromoji: Boolean) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<UiText?>(null) }
-    var local by rememberSaveable { mutableStateOf(bookId != null) }
+    var targetScope by rememberSaveable {
+        mutableStateOf(if (bookId == null) OverrideScope.Global else OverrideScope.Book)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
     var removal by remember { mutableStateOf<FuriganaOverrideRule?>(null) }
@@ -217,9 +235,12 @@ internal fun FuriganaOverrideControls(bookId: String?, forceKuromoji: Boolean) {
             }
         }
     }
-    val filtered = remember(rules, local, query, bookId) {
-        val target = if (local) bookId else null
-        rules.filter { it.bookId == target && (it.surface.contains(query) || it.reading.contains(query.hiragana())) }
+    val filtered = remember(rules, targetScope, query, bookId) {
+        val target = bookId.takeUnless { targetScope == OverrideScope.Global }
+        rules.filter {
+            it.scope == targetScope && it.bookId == target &&
+                (it.surface.contains(query) || it.reading.contains(query.hiragana()) || it.chapterPath?.contains(query) == true)
+        }
             .sortedByDescending { it.updatedAt }
     }
     HoshiAlertDialog(
@@ -228,11 +249,13 @@ internal fun FuriganaOverrideControls(bookId: String?, forceKuromoji: Boolean) {
         text = {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 item {
-                    ScopePicker(bookId, local) { local = it }
+                    ScopePicker(bookId, targetScope, true) { targetScope = it }
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(stringResource(R.string.furigana_search)) })
                     Row {
-                        TextButton(enabled = !busy, onClick = { editor = "" }) { Text(stringResource(R.string.furigana_add)) }
+                        if (targetScope != OverrideScope.Occurrence) {
+                            TextButton(enabled = !busy, onClick = { editor = "" }) { Text(stringResource(R.string.furigana_add)) }
+                        }
                         TextButton(enabled = !busy, onClick = { importer.launch(arrayOf("*/*")) }) {
                             Text(stringResource(R.string.action_import))
                         }
@@ -247,6 +270,10 @@ internal fun FuriganaOverrideControls(bookId: String?, forceKuromoji: Boolean) {
                 items(filtered, key = { it.id }) { rule ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).clickable(enabled = !busy) { editor = rule.id }.padding(vertical = 8.dp)) {
+                            val scopeLabel = rule.anchor?.let {
+                                stringResource(R.string.furigana_anchor, it.chapterPath, it.textOffset)
+                            } ?: scopeName(rule.scope)
+                            Text(scopeLabel, style = MaterialTheme.typography.labelSmall)
                             Text(rule.surface, style = MaterialTheme.typography.titleMedium)
                             Text(rule.reading.ifEmpty { stringResource(R.string.furigana_suppress) })
                         }
@@ -263,7 +290,7 @@ internal fun FuriganaOverrideControls(bookId: String?, forceKuromoji: Boolean) {
     )
     editor?.let { id ->
         val rule = rules.find { it.id == id }
-        FuriganaOverrideEditor(bookId, forceKuromoji, rule?.surface.orEmpty(), rule, local) { editor = null }
+        FuriganaOverrideEditor(bookId, forceKuromoji, rule?.surface.orEmpty(), rule, defaultScope = targetScope) { editor = null }
     }
     removal?.let { rule ->
         HoshiDestructiveDialog(

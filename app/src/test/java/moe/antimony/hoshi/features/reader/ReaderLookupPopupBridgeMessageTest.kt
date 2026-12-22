@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderLookupPopupBridgeMessageTest {
+    @Test fun parsesFuriganaCorrectionIncludingPositionZero() {
+        fun parse(offset: Int) = ReaderLookupPopupBridgeMessage.fromJson(
+            """{"name":"correctFurigana","popupId":"root","body":{"text":"後","offset":$offset}}""",
+        )
+        val message = parse(0) as ReaderLookupPopupBridgeMessage.CorrectFurigana
+        assertEquals(0, message.offset)
+        assertEquals("後", message.text)
+        assertNull(parse(-1))
+    }
+
     @Test
     fun popupSelectionMediaFallbackDependsOnEmptyTextRatherThanWhitespace() {
         for (selection in listOf("", " ", "猫")) {

@@ -7,9 +7,13 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ### Added
 
-- In **Appearance → Text**, generate furigana for Japanese text, including kanji numbers such as 五千円, in paginated and paragraph reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
-- Select text and choose **Correct furigana** to change or suppress generated readings for one book or all books, then search, edit or back up corrections in **Appearance → Text**.
+- In **Appearance → Text**, generate furigana for Japanese text, including months, times, ages and kanji numbers such as 五千円, in paginated and paragraph reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
+- Choose **Correct furigana** from the lookup popup or selection menu to change or suppress readings for one occurrence, one book or all books, then search, edit or back up corrections in **Appearance → Text**.
 - Japanese profiles can download Japanese–Chinese and Japanese–Japanese Wiktionary, Jitendex 中文版, 日本語文型辞典, PixivLight and KANJIDIC English from the dictionary list.
+
+### Changed
+
+- The app appears as **Hoshi Yomi** on the home screen.
 
 ## [v1.6.0] - 2026-12-21
 

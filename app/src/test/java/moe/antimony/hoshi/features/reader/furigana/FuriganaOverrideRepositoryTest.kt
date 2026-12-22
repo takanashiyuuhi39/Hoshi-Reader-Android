@@ -13,6 +13,28 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class FuriganaOverrideRepositoryTest {
+    @Test fun legacyDataAndDistinctOccurrencesSurviveBackupMergeAndDeletion() = runBlocking {
+        val directory = folder.newFolder("furigana")
+        File(directory, "overrides.json").writeText("""[
+            {"id":"old","surface":"後","reading":"ご","bookId":"a","updatedAt":1},
+            {"id":"all","surface":"後","reading":"のち","bookId":null,"updatedAt":2}
+        ]""")
+        val store = FuriganaOverrideRepository(folder.root, Dispatchers.IO, this)
+        assertEquals(listOf(OverrideScope.Book, OverrideScope.Global), store.snapshot().map { it.scope })
+        for (offset in listOf(0, 10)) store.save("後", "あと", "a", anchor = FuriganaAnchor("one", offset))
+        store.save("後", "", "a", anchor = FuriganaAnchor("one", 0))
+        assertEquals(4, store.snapshot().size)
+        val out = ByteArrayOutputStream()
+        store.exportJson { out }
+        val other = FuriganaOverrideRepository(folder.newFolder("restored"), Dispatchers.IO, this)
+        repeat(2) { other.importJson { out.toByteArray().inputStream() } }
+        assertEquals(store.snapshot(), other.snapshot())
+        val item = other.snapshot().single { it.textOffset == 0 }
+        assertEquals("", item.reading)
+        other.delete(item.id)
+        assertEquals(3, other.snapshot().size)
+    }
+
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun updatesPersistAcrossRestartAndDoNotLeakAcrossBooks() = runBlocking {

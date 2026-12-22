@@ -12,6 +12,7 @@ internal class FuriganaHtmlInjector(
     constructor(readings: (String) -> List<RubySpan>) : this(null, readings)
 
     val overrideFingerprint get() = overrides?.fingerprint
+    fun fingerprintFor(path: String) = overrides?.fingerprintFor(path)
 
     // Split only automatic gaps, never an override that straddles a tokenizer chunk.
     private fun automatic(text: String): List<RubySpan> = buildList {
@@ -27,25 +28,29 @@ internal class FuriganaHtmlInjector(
         }
     }
 
-    fun spans(text: String) = overrides?.readings(text, ::automatic) ?: automatic(text)
+    fun spans(text: String, path: String? = null, nodeOffset: Int = 0) =
+        overrides?.readings(text, path, nodeOffset, ::automatic) ?: automatic(text)
 
     // Locate text with the parser, but splice into the source. Reserializing can change
     // whitespace, XML declarations, self-closing tags, namespace prefixes and entities.
-    fun inject(source: String, xhtml: Boolean): String {
+    fun inject(source: String, xhtml: Boolean, path: String = ""): String {
         val parser = if (xhtml) Parser.xmlParser() else Parser.htmlParser()
         val doc = parser.setTrackPosition(true).parseInput(source, "")
         val body = doc.selectFirst("body") ?: return source
         val out = StringBuilder(source.length)
         var cursor = 0
+        var chapterOffset = 0
         body.forEachNode { node ->
             if (node !is TextNode || node is CDataNode) return@forEachNode
             if (protectedAncestor(node.parent())) return@forEachNode
+            val nodeOffset = chapterOffset
+            if (overrides != null) chapterOffset += node.wholeText.furiganaLength()
             val range = node.sourceRange()
             if (!range.isTracked || range.startPos() < cursor) return@forEachNode
             val raw = source.substring(range.startPos(), range.endPos())
             // Never splice across a markup boundary.
             if ('<' in raw) return@forEachNode
-            for (span in sourceSpans(raw)) {
+            for (span in sourceSpans(raw, path, nodeOffset)) {
                 val start = range.startPos() + span.start
                 val end = range.startPos() + span.end
                 require(start >= cursor && end > start && span.end <= raw.length)
@@ -57,13 +62,13 @@ internal class FuriganaHtmlInjector(
         return if (cursor == 0) source else out.append(source, cursor, source.length).toString()
     }
 
-    private fun sourceSpans(raw: String): List<RubySpan> {
-        if (overrideFingerprint == null) return textRuns.findAll(raw).flatMap { part ->
+    private fun sourceSpans(raw: String, path: String, nodeOffset: Int): List<RubySpan> {
+        if (fingerprintFor(path) == null) return textRuns.findAll(raw).flatMap { part ->
             automatic(part.value).map { span ->
                 RubySpan(part.range.first + span.start, part.range.first + span.end, span.reading)
             }
         }.toList()
-        if ('&' !in raw) return spans(raw)
+        if ('&' !in raw) return spans(raw, path, nodeOffset)
 
         // Match WebView text, then splice at original boundaries, never inside an entity.
         val decoded = StringBuilder()
@@ -84,7 +89,7 @@ internal class FuriganaHtmlInjector(
             offsets[decoded.length] = cursor
         }
         copyUntil(raw.length)
-        return spans(decoded.toString()).mapNotNull {
+        return spans(decoded.toString(), path, nodeOffset).mapNotNull {
             val start = offsets[it.start]
             val end = offsets[it.end]
             if ((it.start != 0 && start == 0) || end <= start) null else RubySpan(start, end, it.reading)

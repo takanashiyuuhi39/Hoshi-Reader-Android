@@ -40,6 +40,7 @@ internal object ReaderSelectionBridgePayload {
             normalizedOffset = payload.normalizedOffset,
             sentenceOffset = payload.sentenceOffset,
             chapterIndex = payload.chapterIndex,
+            furiganaOffset = payload.furiganaOffset?.takeIf { it >= 0 },
         )
     }
 
@@ -70,6 +71,7 @@ internal object ReaderSelectionBridgePayload {
         val normalizedOffset: Int? = null,
         val sentenceOffset: Int? = null,
         val chapterIndex: Int? = null,
+        val furiganaOffset: Int? = null,
     )
 
     @Serializable

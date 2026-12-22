@@ -111,6 +111,16 @@ function loadSelection(text) {
     };
 }
 
+test('furigana anchor counts source UTF-16 units without whitespace, publisher ruby or generated readings', () => {
+    const { document, selection, textNode } = loadSelection('後 後');
+    const skip = { textContent: 'ご', parentElement: { closest: selector => selector.includes('rt') } };
+    const publisher = { textContent: '後', parentElement: { closest: selector => selector.includes('ruby:not') } };
+    document.createTreeWalker = () => treeWalker([{ textContent: ' 𠮟&\n' }, publisher, skip, textNode]);
+    assert.equal(selection.furiganaOffset(textNode, 2), 4);
+    assert.equal(selection.furiganaOffset(publisher, 0), null);
+    assert.equal(selection.furiganaOffset(skip, 0), null);
+});
+
 function loadSharedSelectionWithoutPolicy() {
     const document = {
         body: {},

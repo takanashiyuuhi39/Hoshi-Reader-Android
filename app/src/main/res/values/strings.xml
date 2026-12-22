@@ -456,6 +456,8 @@
     <string name="furigana_surface">Original text</string>
     <string name="furigana_reading">Correct reading</string>
     <string name="furigana_scope">Apply to</string>
+    <string name="furigana_occurrence">This occurrence</string>
+    <string name="furigana_anchor">This occurrence · %1$s · %2$d</string>
     <string name="furigana_this_book">This book only</string>
     <string name="furigana_global">All books (global)</string>
     <string name="furigana_invalid">Enter kana only, or leave blank to hide the reading.</string>

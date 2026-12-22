@@ -113,6 +113,8 @@ internal data class ReaderLookupPopupFramePayload(
     val contentKey: String? = null,
     val sourceText: String? = null,
     val sourceSentenceOffset: Int? = null,
+    val furiganaLabel: String? = null,
+    val furiganaText: String? = null,
     val ttsVisible: Boolean = false,
     val ttsWasPaused: Boolean = false,
     val ttsIsPlaying: Boolean = false,
@@ -130,6 +132,7 @@ internal data class ReaderLookupPopupFramePayload(
             iframeUrl: String = readerLookupPopupIframeUrl(),
             includeInitialEntryJson: Boolean = true,
             sourceText: String? = null,
+            furiganaLabel: String? = null,
             ttsAvailable: Boolean = false,
             ttsWasPaused: Boolean = false,
             ttsIsPlaying: Boolean = false,
@@ -148,7 +151,10 @@ internal data class ReaderLookupPopupFramePayload(
                 bottomInset = state.bottomInset,
             ).calculate()
             val top = frame.centerY - frame.height / 2
-            val actionBarVisible = state.popupActionBar || backCount > 0 || forwardCount > 0
+            val correction = if (furiganaLabel != null && popupIndex == 0 && backCount == 0 &&
+                popup.readerChapterIndex != null
+            ) popup.correctionText() else null
+            val actionBarVisible = state.popupActionBar || backCount > 0 || forwardCount > 0 || correction != null
             val hasSasayakiCue = popup.sasayakiCue != null
             val initialEntryJson = if (includeInitialEntryJson && entriesCount > 0) {
                 popup.entryJson(0)
@@ -167,6 +173,8 @@ internal data class ReaderLookupPopupFramePayload(
                 initialEntryJson = initialEntryJson,
                 popupActionBar = state.popupActionBar,
                 actionBarVisible = actionBarVisible,
+                furiganaText = correction,
+                furiganaLabel = furiganaLabel.takeIf { correction != null },
                 backCount = backCount,
                 forwardCount = forwardCount,
                 sasayakiVisible = hasSasayakiCue,
@@ -180,7 +188,7 @@ internal data class ReaderLookupPopupFramePayload(
                 clearSelectionSignal = popup.clearSelectionSignal,
                 selectionOffsetY = popupSelectionOffsetY(
                     frameTopDp = top,
-                    popupActionBar = state.popupActionBar,
+                    popupActionBar = actionBarVisible,
                     backCount = backCount,
                     forwardCount = forwardCount,
                     hasSasayakiCue = hasSasayakiCue,
@@ -213,6 +221,14 @@ internal fun readerLookupPopupTouchBlocksReaderGesture(
             y >= frame.top &&
             y <= frame.top + frame.height
     }
+
+internal fun LookupPopupItem.correctionText(): String? {
+    val matched = state.results.firstOrNull()?.matched?.takeIf { it.isNotBlank() } ?: return null
+    val text = state.selection.text
+    val count = matched.codePointCount(0, matched.length)
+    if (count > text.codePointCount(0, text.length)) return null
+    return text.substring(0, text.offsetByCodePoints(0, count))
+}
 
 internal sealed class ReaderLookupPopupBridgeMessage {
     abstract val popupId: String
@@ -330,6 +346,13 @@ internal sealed class ReaderLookupPopupBridgeMessage {
         override val messageId: String?,
         val resultKey: String,
         val counts: ReaderPopupHistoryCounts,
+    ) : ReaderLookupPopupBridgeMessage()
+
+    data class CorrectFurigana(
+        override val popupId: String,
+        override val messageId: String?,
+        val text: String,
+        val offset: Int?,
     ) : ReaderLookupPopupBridgeMessage()
 
     data class TtsReplaySentence(override val popupId: String, override val messageId: String?) : ReaderLookupPopupBridgeMessage()
@@ -461,6 +484,12 @@ internal sealed class ReaderLookupPopupBridgeMessage {
                     val back = body.int("backCount")?.takeIf { it >= 0 } ?: return null
                     val forward = body.int("forwardCount")?.takeIf { it >= 0 } ?: return null
                     HistoryNavigated(popupId, messageId, body.string("resultKey") ?: return null, ReaderPopupHistoryCounts(back, forward))
+                }
+                "correctFurigana" -> {
+                    val body = payload.obj("body") ?: return null
+                    val offset = body.int("offset")
+                    if (offset != null && offset < 0) return null
+                    CorrectFurigana(popupId, messageId, body.string("text") ?: return null, offset)
                 }
                 "ttsReplaySentence" -> TtsReplaySentence(popupId, messageId)
                 "ttsTogglePlayback" -> TtsTogglePlayback(popupId, messageId)

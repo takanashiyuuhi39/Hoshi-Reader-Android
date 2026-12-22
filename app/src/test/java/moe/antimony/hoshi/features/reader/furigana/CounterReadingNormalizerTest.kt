@@ -52,6 +52,13 @@ class CounterReadingNormalizerTest {
         assertEquals(listOf(RubySpan(1, 4, "しせいかつ")), spans("私生活", "名詞", "一般", "シセイカツ"))
     }
 
+    @Test fun arabicDigitsRemainOutsideRubyEvenInASingleToken() {
+        val tokenizer = JapaneseFuriganaTokenizer { listOf(number(it)) }
+        assertEquals(listOf(RubySpan(2, 3, "さい")), tokenizer.readings("２０歳"))
+        assertEquals(listOf(RubySpan(1, 2, "がつ")), tokenizer.readings("7月"))
+        assertEquals(listOf(RubySpan(1, 2, "じ")), tokenizer.readings("4時"))
+    }
+
     @Test fun actualIpadic() = verifyTokenizer(KuromojiTokenizer())
 
     companion object {
@@ -65,6 +72,31 @@ class CounterReadingNormalizerTest {
         )
 
         internal fun verifyTokenizer(tokenizer: JapaneseFuriganaTokenizer) {
+            for ((text, expected) in mapOf(
+                "一月" to "いちがつ", "四月" to "しがつ", "七月" to "しちがつ", "九月" to "くがつ",
+                "十一月" to "じゅういちがつ", "十二月" to "じゅうにがつ", "五月一日" to "ごがつついたち",
+                "四時" to "よじ", "七時" to "しちじ", "九時" to "くじ", "十四時" to "じゅうよじ",
+                "十七時" to "じゅうしちじ", "十九時" to "じゅうくじ", "二十四時" to "にじゅうよじ",
+                "三時十分" to "さんじじゅっぷん", "一分" to "いっぷん", "三分" to "さんぷん",
+                "四分" to "よんぷん", "六分" to "ろっぷん", "八分" to "はっぷん", "二十才" to "はたち",
+                "一歳" to "いっさい", "一才" to "いっさい", "八歳" to "はっさい", "十歳" to "じゅっさい",
+                "十一歳" to "じゅういっさい", "二十一歳" to "にじゅういっさい", "二十八才" to "にじゅうはっさい",
+            )) {
+                assertEquals("$text " + tokenizer.tokenize(text), expected,
+                    renderReading(text, tokenizer.readings(text), false))
+            }
+            for (text in listOf("一ヶ月", "ひと月", "毎月", "先月", "今月", "来月", "満月", "十分")) {
+                val tokens = tokenizer.tokenize(text)
+                val normalized = CounterReadingNormalizer.normalize(tokens)
+                assertEquals(text, tokens.map { it.surface }, normalized.map { it.surface })
+                tokens.forEachIndexed { index, token ->
+                    if (token.reading != null) assertEquals(text, token.reading, normalized[index].reading)
+                }
+            }
+            for ((text, expected) in mapOf("20歳" to "さい", "２０歳" to "さい", "7月" to "がつ", "4時" to "じ")) {
+                assertEquals("$text " + tokenizer.tokenize(text),
+                    listOf(RubySpan(text.lastIndex, text.length, expected)), tokenizer.readings(text))
+            }
             for ((text, expected) in examples + ("五月一日" to "ついたち")) {
                 val start = if (text == "五月一日") 2 else 0
                 val actual = tokenizer.readings(text).lastOrNull()

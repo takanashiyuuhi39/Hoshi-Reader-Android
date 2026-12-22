@@ -834,10 +834,13 @@ and copying an asset snapshot creates independent template caches.
   under a read lock, creating a tokenizer
   per call. Replacement and deletion close the old dictionary under a write lock.
   Foreground, preview and idle measurement share a per-book chapter cache.
-  `FuriganaOverrideRepository` atomically stores book-scoped and global corrections
-  in `filesDir/furigana/overrides.json`. SAF backups merge by surface and book ID.
-  `FuriganaOverrideMatcher` reserves book matches before global matches, longest
-  first within each scope. Only unmatched text goes to the tokenizer. Chapter
+  `FuriganaOverrideRepository` stores corrections in `filesDir/furigana/overrides.json`.
+  SAF backups merge by surface, book ID and optional chapter path and text offset.
+  The reader root popup and native selection share `selection.js` anchor counting.
+  Offsets count decoded UTF-16 units excluding HTML formatting whitespace,
+  protected subtrees and generated readings. Native code resolves the chapter
+  path and verifies the surface. `FuriganaOverrideMatcher` reserves occurrence,
+  book and global matches in that order, longest first within each scope. Only unmatched text goes to the tokenizer. Chapter
   and page keys include the engine, dictionary and effective correction digest.
   Changes trigger the existing reload at the displayed position. Preserve original text offsets,
   publisher ruby and EPUB bytes. Generated readings stay out of saved highlights.

@@ -115,7 +115,7 @@ internal fun ChapterWebView(
     onHighlightChanged: (HighlightColor, String, ReaderHighlightResult) -> Unit,
     ttsEnabled: Boolean = false,
     onTtsReplacementSelected: (ReaderSelectionData) -> Unit = {},
-    onCorrectFurigana: ((String) -> Unit)? = null,
+    onCorrectFurigana: ((ReaderSelectionData) -> Unit)? = null,
     readerPopupBridgeHolder: ReaderLookupPopupBridgeCallbackHolder,
     readerPopupResourceHandler: ReaderLookupPopupResourceHandler,
     readerPopupFrames: List<ReaderLookupPopupFramePayload>,
@@ -742,7 +742,7 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
             nativeSelectionActionMode?.invalidate()
         }
     var onTtsReplacementSelected: (ReaderSelectionData) -> Unit = {}
-    var onCorrectFurigana: ((String) -> Unit)? = null
+    var onCorrectFurigana: ((ReaderSelectionData) -> Unit)? = null
         set(value) {
             val changed = (field == null) != (value == null)
             field = value
@@ -750,11 +750,11 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
         }
 
     fun captureFuriganaSelection(mode: ActionMode) {
-        evaluateJavascript(ReaderSelectionCommand.NativeContext.source) { result ->
+        evaluateJavascript(ReaderSelectionCommand.FuriganaContext.source) { result ->
             val selection = ReaderSelectionBridgePayload.fromJson(result.orEmpty()) ?: return@evaluateJavascript
             if (selection.text.isBlank()) return@evaluateJavascript
             mode.finish()
-            onCorrectFurigana?.invoke(selection.text)
+            onCorrectFurigana?.invoke(selection)
         }
     }
 

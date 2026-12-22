@@ -6,29 +6,58 @@ import java.util.TreeMap
 /** Immutable per-book snapshot. Ignore timestamps, shadowed rules and other books. */
 internal class FuriganaOverrideMatcher(rules: List<FuriganaOverrideRule>, bookId: String?) {
     private val effective = rules.filter { it.bookId == null || it.bookId == bookId }
-        .sortedWith(compareBy<FuriganaOverrideRule> { it.bookId == null }
-            .thenByDescending { it.surface.length }.thenBy { it.surface })
-        .distinctBy { it.surface }
+        .sortedWith(compareBy<FuriganaOverrideRule> { it.scope }
+            .thenByDescending { it.surface.length }.thenBy { it.surface }
+            .thenBy { it.chapterPath }.thenBy { it.textOffset })
+        .distinctBy { it.surface to it.anchor }
         .map { it.normalized() }
 
-    val fingerprint: String? = if (effective.isEmpty()) null else MessageDigest.getInstance("SHA-256").run {
-        for (rule in effective) {
-            update(if (rule.bookId == null) 0.toByte() else 1.toByte())
+    val fingerprint = digest(effective)
+    private val shared = effective.filter { it.anchor == null }
+    private val sharedHash = digest(shared)
+    private val chapterHashes = effective.mapNotNull { it.chapterPath }.distinct().associateWith { path ->
+        digest(effective.filter { it.chapterPath == path || it.chapterPath == null })
+    }
+
+    fun fingerprintFor(path: String) = chapterHashes[path] ?: sharedHash
+
+    private fun digest(rules: List<FuriganaOverrideRule>): String? = if (rules.isEmpty()) null else MessageDigest.getInstance("SHA-256").run {
+        for (rule in rules) {
+            update(rule.scope.ordinal.toByte())
+            rule.anchor?.let {
+                update((it.chapterPath.length.toString() + ":" + it.chapterPath + ":" + it.textOffset + ";").toByteArray())
+            }
             update((rule.surface.length.toString() + ":" + rule.surface + ":" + rule.reading + ";").toByteArray())
         }
         digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun exact(text: String) = effective.firstOrNull { it.surface == text }
+    fun exact(text: String, anchor: FuriganaAnchor? = null) = effective.firstOrNull {
+        it.surface == text && (it.anchor == null || it.anchor == anchor)
+    }
 
-    fun readings(text: String, automatic: (String) -> List<RubySpan>): List<RubySpan> {
+    fun readings(
+        text: String, path: String? = null, nodeOffset: Int = 0, automatic: (String) -> List<RubySpan>,
+    ): List<RubySpan> {
         if (effective.isEmpty()) return automatic(text)
         // Reserve higher-priority intervals first, even if a global match begins earlier.
         val matches = TreeMap<Int, FuriganaOverrideRule>()
         for (rule in effective) {
+            val anchor = rule.anchor
+            if (anchor != null && anchor.chapterPath != path) continue
             var from = 0
+            if (anchor != null) {
+                val relative = anchor.textOffset - nodeOffset
+                if (relative !in text.indices) continue
+                var count = 0
+                while (from < text.length && count < relative) {
+                    if (!text[from++].isFormattingSpace()) count++
+                }
+                while (from < text.length && text[from].isFormattingSpace()) from++
+                if (!text.startsWith(rule.surface, from)) continue
+            }
             while (from < text.length) {
-                val at = text.indexOf(rule.surface, from)
+                val at = if (anchor != null) from else text.indexOf(rule.surface, from)
                 if (at < 0) break
                 val end = at + rule.surface.length
                 val previous = matches.lowerEntry(end)
@@ -38,6 +67,7 @@ internal class FuriganaOverrideMatcher(rules: List<FuriganaOverrideRule>, bookId
                 } else {
                     from = previous.key + previous.value.surface.length
                 }
+                if (anchor != null) break
             }
         }
         if (matches.isEmpty()) return automatic(text)
@@ -58,6 +88,10 @@ internal class FuriganaOverrideMatcher(rules: List<FuriganaOverrideRule>, bookId
         return spans
     }
 }
+
+// Same UTF-16 metric as selection.js. Ignore HTML formatting whitespace and all ruby readings.
+private fun Char.isFormattingSpace() = this in " \t\r\n\u000C"
+internal fun String.furiganaLength() = count { !it.isFormattingSpace() }
 
 internal fun overrideSpans(surface: String, reading: String, start: Int = 0): List<RubySpan> {
     val kana = reading.trim().hiragana()

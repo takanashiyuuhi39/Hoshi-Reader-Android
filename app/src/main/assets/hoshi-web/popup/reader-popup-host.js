@@ -84,6 +84,24 @@
         return item;
     }
 
+    function correctionButton(payload) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'hoshi-reader-popup-correction';
+        item.textContent = payload.furiganaLabel;
+        item.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const reader = window.hoshiSelection;
+            const hit = reader?.selection;
+            const offset = hit && hit.text.startsWith(payload.furiganaText)
+                ? reader.furiganaOffset(hit.startNode, hit.startOffset) : null;
+            postNative({ name: 'correctFurigana', popupId: payload.id,
+                body: { text: payload.furiganaText, offset } });
+        });
+        return item;
+    }
+
     function spacer() {
         const item = document.createElement('span');
         item.className = 'hoshi-reader-popup-flex-spacer';
@@ -106,6 +124,7 @@
                     button('arrow_back', payload.backCount > 0, () => navigateBack(payload.id), 'Back'),
                     button('arrow_forward', payload.forwardCount > 0, () => navigateForward(payload.id), 'Forward'),
                     spacer(),
+                    ...(payload.furiganaLabel && payload.furiganaText ? [correctionButton(payload)] : []),
                     button('close', true, () => postNative({ name: 'swipeDismiss', popupId: payload.id }), 'Close')
                 ]),
                 iframe,
@@ -704,7 +723,7 @@
         if (event.origin !== ORIGIN) return;
         const data = event.data || {};
         const popupId = data.popupId;
-        if (data.source !== 'hoshi-popup-iframe' || !popupId) return;
+        if (data.source !== 'hoshi-popup-iframe' || !popupId || data.name === 'correctFurigana') return;
         const record = frames.get(popupId);
         if (!record || event.source !== record.iframe.contentWindow) return;
         if (data.name === 'contentReady') setContentReady(record, true);
@@ -815,6 +834,19 @@
         }
         #${LAYER_ID} .hoshi-reader-popup-action-bar {
             gap: 12px;
+        }
+        #${LAYER_ID} .hoshi-reader-popup-correction {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 13px;
+            padding: 6px 2px;
+            min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
         }
         #${LAYER_ID} .hoshi-reader-popup-flex-spacer {
             flex: 1 1 auto;

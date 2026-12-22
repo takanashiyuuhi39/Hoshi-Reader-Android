@@ -27,6 +27,7 @@ internal fun readerLookupPopupFramePayloads(
     ttsAvailable: Boolean = false,
     ttsWasPaused: Boolean = false,
     ttsIsPlaying: Boolean = false,
+    furiganaLabel: String? = null,
 ): List<ReaderLookupPopupFramePayload> =
     popups.mapIndexed { index, popup ->
         val history = histories[popup.id] ?: ReaderPopupHistoryCounts()
@@ -36,6 +37,7 @@ internal fun readerLookupPopupFramePayloads(
             viewport = viewport,
             backCount = history.backCount,
             forwardCount = history.forwardCount,
+            furiganaLabel = furiganaLabel,
             ttsAvailable = ttsAvailable,
             ttsWasPaused = ttsWasPaused,
             ttsIsPlaying = ttsIsPlaying,

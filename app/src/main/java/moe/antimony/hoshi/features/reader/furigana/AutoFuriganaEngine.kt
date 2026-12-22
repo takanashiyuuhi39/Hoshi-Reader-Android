@@ -42,9 +42,10 @@ internal class AutoFuriganaEngine(
     fun render(path: String, data: ByteArray, xhtml: Boolean, measurement: Boolean): ByteArray? {
         return try {
             val digest = MessageDigest.getInstance("SHA-256").digest(data).toString(Charsets.ISO_8859_1)
-            cache.get("$version:$path:$xhtml:$digest", measurement) {
+            val chapterVersion = ChapterFuriganaCache.version(fingerprint, injector.fingerprintFor(path))
+            cache.get("$chapterVersion:$path:$xhtml:$digest", measurement) {
                 val source = data.decodeToString(throwOnInvalidSequence = true)
-                val result = injector.inject(source, xhtml)
+                val result = injector.inject(source, xhtml, path)
                 if (result === source) data else result.encodeToByteArray()
             }
         } catch (cancelled: CancellationException) {

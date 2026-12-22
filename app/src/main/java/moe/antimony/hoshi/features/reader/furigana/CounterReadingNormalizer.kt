@@ -5,12 +5,33 @@ internal object CounterReadingNormalizer {
     private val digits = "一二三四五六七八九"
     private val days = listOf("ふつか", "みっか", "よっか", "いつか", "むいか", "なのか", "ようか", "ここのか", "とおか")
     private val things = listOf("ひとつ", "ふたつ", "みっつ", "よっつ", "いつつ", "むっつ", "ななつ", "やっつ", "ここのつ")
+    private val hours = mutableSetOf<String>()
     private val special = buildMap {
+        val ordinary = listOf("", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう")
+        val clock = listOf("", "いち", "に", "さん", "よ", "ご", "ろく", "しち", "はち", "く")
+        for (n in 1..29) {
+            val ones = n % 10
+            val stem = listOf("", "十", "二十")[n / 10] + if (ones == 0) "" else digits[ones - 1].toString()
+            val tens = listOf("", "じゅう", "にじゅう")[n / 10]
+            if (n <= 12) put(stem + "月", tens + (if (n == 4) "し" else clock[ones]) + "がつ")
+            if (n <= 24) {
+                hours.add(stem + "時")
+                put(stem + "時", tens + clock[ones] + "じ")
+            }
+            val age = when {
+                n == 20 -> "はたち"
+                ones == 0 -> "じゅっさい"
+                ones == 1 -> tens + "いっさい"
+                ones == 8 -> tens + "はっさい"
+                else -> tens + ordinary[ones] + "さい"
+            }
+            put(stem + "歳", age)
+            put(stem + "才", age)
+        }
         put("一人", "ひとり")
         put("二人", "ふたり")
         put("四人", "よにん")
         put("二十日", "はつか")
-        put("二十歳", "はたち")
         for (i in days.indices) {
             put("二三四五六七八九十"[i] + "日", days[i])
             put(digits[i] + "つ", things[i])
@@ -25,6 +46,8 @@ internal object CounterReadingNormalizer {
         "分" to "ふん", "階" to "かい", "歳" to "さい", "着" to "ちゃく", "発" to "はつ", "泊" to "はく", "軒" to "けん",
     )
     private val month = Regex("(?:[一二三四五六七八九]|十[一二]?|[1-9１-９]|1[012]|１[０１２])月")
+    private val arabic = Regex("[0-9０-９]+")
+    private val suffixReadings = mapOf("月" to "がつ", "時" to "じ", "歳" to "さい", "才" to "さい")
     private val numeric = Regex("[〇零一二三四五六七八九十百千万億兆何]+")
     private fun FuriganaToken.number() = numeric.matches(surface) &&
         (pos == "数詞" || pos == "名詞" && detail.startsWith("数") || surface == "何" && pos == "代名詞")
@@ -47,7 +70,7 @@ internal object CounterReadingNormalizer {
         return copy(reading = kana)
     }
 
-    fun normalize(tokens: List<FuriganaToken>): List<FuriganaToken> = buildList {
+    fun normalize(tokens: List<FuriganaToken>): List<FuriganaToken> = buildList<FuriganaToken> {
         var i = 0
         while (i < tokens.size) {
             val first = tokens[i]
@@ -63,8 +86,24 @@ internal object CounterReadingNormalizer {
                     surface = tokens.subList(i, next).joinToString("") { it.surface }
                 }
             }
+            // Some dictionaries return digits and the suffix as a single token.
+            val suffixReading = suffixReadings[first.surface.takeLast(1)]
+            if (suffixReading != null && arabic.matches(first.surface.dropLast(1))) {
+                add(first.copy(surface = first.surface.dropLast(1), reading = null))
+                add(first.copy(surface = first.surface.takeLast(1), reading = suffixReading, start = first.end - 1))
+                i++
+                continue
+            }
+            val previous = lastOrNull()?.takeIf { it.end == first.start }
+            val afterDigits = previous != null && arabic.matches(previous.surface)
+            val afterHour = previous != null && (previous.surface in hours ||
+                previous.surface == "時" && getOrNull(size - 2)?.let {
+                    it.end == previous.start && arabic.matches(it.surface)
+                } == true)
             // Mode C sometimes supplies a complete word. Preserve lexical readings such as 日本.
             val reading = when {
+                afterDigits && surface in suffixReadings -> suffixReadings[surface]
+                surface == "十分" -> if (afterHour) "じゅっぷん" else null
                 surface == "一日" && afterMonth(tokens, i) -> "ついたち"
                 surface == "一日" -> first.reading?.takeIf {
                     first.surface == surface && it.isNotBlank() && it != "*"
@@ -92,6 +131,7 @@ internal object CounterReadingNormalizer {
         val prefix = when {
             number.length == 1 -> ""
             number.length == 2 && last == '十' && number.first() in "二三四五六七八九" -> numbers.getValue(number.first())
+            number.length == 3 && number.startsWith("二十") && last in digits -> "にじゅう"
             number.length == 2 && number.first() == '十' && last in digits -> "じゅう"
             else -> return null
         }

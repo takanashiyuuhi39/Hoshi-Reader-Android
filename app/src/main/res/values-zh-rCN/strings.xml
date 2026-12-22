@@ -444,6 +444,8 @@
     <string name="furigana_surface">原文</string>
     <string name="furigana_reading">正确读音</string>
     <string name="furigana_scope">生效范围</string>
+    <string name="furigana_occurrence">仅此一处</string>
+    <string name="furigana_anchor">仅此一处 · %1$s · %2$d</string>
     <string name="furigana_this_book">仅本书</string>
     <string name="furigana_global">全局所有书籍</string>
     <string name="furigana_invalid">请输入平假名或片假名，留空则不标注。</string>

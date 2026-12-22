@@ -200,6 +200,28 @@ function rootPopupPayload() {
     };
 }
 
+test('root correction sends the matched word and source offset, never an iframe supplied position', () => {
+    const { document, window, host, dispatchMessage } = popupHost();
+    const messages = [];
+    window.HoshiReaderPopup = { postMessage: json => messages.push(JSON.parse(json)) };
+    const node = { textContent: '後にした' };
+    window.hoshiSelection = {
+        selection: { text: '後にした。', startNode: node, startOffset: 0 },
+        furiganaOffset: (start, offset) => start === node && offset === 0 ? 12 : null,
+    };
+    const popup = { ...rootPopupPayload(), actionBarVisible: true };
+    host.renderStack({ popups: [popup] });
+    assert.equal(document.querySelectorAll('.hoshi-reader-popup-correction').length, 0);
+    host.renderStack({ popups: [{ ...popup, furiganaLabel: '修正假名', furiganaText: '後' }] });
+    const [button] = document.querySelectorAll('.hoshi-reader-popup-correction');
+    assert.equal(button.textContent, '修正假名');
+    button.dispatchEvent('click');
+    assert.deepEqual(messages.at(-1), { name: 'correctFurigana', popupId: 'root', body: { text: '後', offset: 12 } });
+    const count = messages.length;
+    dispatchMessage({ source: 'hoshi-popup-iframe', name: 'correctFurigana', popupId: 'root', body: { offset: 1 } });
+    assert.equal(messages.length, count);
+});
+
 function renderRootHighlightScene(rootHighlight, setupDocument = null) {
     const { document, host, dispatchMessage } = popupHost();
     setupDocument?.(document);

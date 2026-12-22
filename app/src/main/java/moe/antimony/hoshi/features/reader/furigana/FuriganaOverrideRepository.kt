@@ -26,6 +26,10 @@ import moe.antimony.hoshi.di.ApplicationScope
 import moe.antimony.hoshi.di.FilesDir
 import moe.antimony.hoshi.di.IoDispatcher
 
+internal data class FuriganaAnchor(val chapterPath: String, val textOffset: Int)
+
+internal enum class OverrideScope { Occurrence, Book, Global }
+
 @Serializable
 internal data class FuriganaOverrideRule(
     val id: String,
@@ -33,9 +37,21 @@ internal data class FuriganaOverrideRule(
     val reading: String,
     val bookId: String?,
     val updatedAt: Long,
+    val chapterPath: String? = null,
+    val textOffset: Int? = null,
 ) {
+    val anchor get() = if (chapterPath != null && textOffset != null) FuriganaAnchor(chapterPath, textOffset) else null
+    val key get() = Triple(surface, bookId, anchor)
+    val scope get() = when {
+        chapterPath != null -> OverrideScope.Occurrence
+        bookId != null -> OverrideScope.Book
+        else -> OverrideScope.Global
+    }
+
     fun normalized(): FuriganaOverrideRule {
         require(id.isNotBlank() && (bookId == null || bookId.isNotBlank()) && surface.isNotBlank())
+        require((chapterPath == null && textOffset == null) ||
+            (bookId != null && !chapterPath.isNullOrBlank() && textOffset != null && textOffset >= 0))
         val kana = reading.trim().hiragana()
         require(validOverrideReading(kana))
         return copy(reading = kana)
@@ -87,10 +103,14 @@ internal class FuriganaOverrideRepository @Inject constructor(
 
     suspend fun snapshot() = access { it }
 
-    suspend fun save(surface: String, reading: String, bookId: String?, editingId: String? = null) = access { old ->
-        val existing = old.find { it.surface == surface && it.bookId == bookId }
+    suspend fun save(
+        surface: String, reading: String, bookId: String?, editingId: String? = null, anchor: FuriganaAnchor? = null,
+    ) = access { old ->
+        val key = Triple(surface, bookId, anchor)
+        val existing = old.find { it.key == key }
         val id = editingId ?: existing?.id ?: UUID.randomUUID().toString()
-        val rule = FuriganaOverrideRule(id, surface, reading, bookId, System.currentTimeMillis()).normalized()
+        val rule = FuriganaOverrideRule(id, surface, reading, bookId, System.currentTimeMillis(),
+            anchor?.chapterPath, anchor?.textOffset).normalized()
         commit(old.filterNot { it.id == id || it == existing } + rule)
     }
 
@@ -114,10 +134,10 @@ internal class FuriganaOverrideRepository @Inject constructor(
             decode(data.toString())
         }
         access { old ->
-            val merged = old.associateByTo(linkedMapOf()) { it.surface to it.bookId }
+            val merged = old.associateByTo(linkedMapOf()) { it.key }
             val ids = old.mapTo(mutableSetOf()) { it.id }
             for (rule in incoming) {
-                val key = rule.surface to rule.bookId
+                val key = rule.key
                 val id = merged[key]?.id ?: if (ids.add(rule.id)) rule.id else UUID.randomUUID().toString()
                 merged[key] = rule.copy(id = id)
             }
@@ -127,7 +147,7 @@ internal class FuriganaOverrideRepository @Inject constructor(
 
     private fun decode(json: String): List<FuriganaOverrideRule> {
         val all = Json.decodeFromString<List<FuriganaOverrideRule>>(json).map { it.normalized() }
-        require(all.distinctBy { it.id }.size == all.size && all.distinctBy { it.surface to it.bookId }.size == all.size)
+        require(all.distinctBy { it.id }.size == all.size && all.distinctBy { it.key }.size == all.size)
         return all
     }
 

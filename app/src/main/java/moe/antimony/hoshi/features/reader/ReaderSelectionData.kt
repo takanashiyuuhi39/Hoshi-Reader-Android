@@ -7,6 +7,7 @@ data class ReaderSelectionData(
     val normalizedOffset: Int?,
     val sentenceOffset: Int? = null,
     val chapterIndex: Int? = null,
+    val furiganaOffset: Int? = null,
 )
 
 data class ReaderSelectionRect(

@@ -992,7 +992,22 @@ window.hoshiSelection = {
         return bounds;
     },
 
-    nativeSelectionContext() {
+    // Count UTF-16 units in annotatable source text, just as FuriganaHtmlInjector does.
+    // Generated ruby contributes its base, while publisher ruby is protected as a whole.
+    furiganaOffset(target, offset) {
+        if (!target || !Number.isInteger(offset) || offset < 0 || offset > target.textContent.length) return null;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const length = value => value.replace(/[ \t\r\n\f]/g, '').length;
+        let count = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.parentElement?.closest('ruby:not(.hoshi-auto-furigana),rt,rp,script,style,noscript,template,textarea,code,pre,svg,math,iframe,title')) continue;
+            if (node === target) return count + length(node.textContent.slice(0, offset));
+            count += length(node.textContent);
+        }
+        return null;
+    },
+
+    nativeSelectionContext(forFurigana = false) {
         const selection = window.getSelection();
         if (!selection || !selection.rangeCount) return null;
         const range = selection.getRangeAt(0);
@@ -1005,6 +1020,7 @@ window.hoshiSelection = {
         const context = this.getSentenceContext(hit.node, hit.offset);
         const rect = range.getBoundingClientRect();
         return {
+            ...(forFurigana ? { furiganaOffset: this.furiganaOffset(hit.node, hit.offset) } : {}),
             text: segments.map(({ node, start, end }) => node.textContent.slice(start, end)).join(''),
             sentence: context.sentence,
             sentenceOffset: context.sentenceOffset,

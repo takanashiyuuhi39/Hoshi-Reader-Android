@@ -40,6 +40,10 @@ internal sealed interface ReaderSelectionCommand {
         override val source = "window.hoshiSelection.cancelNativeMenuRecoveryReplay($request, ${documentToken.javaScriptDoubleQuotedString()})"
     }
 
+    data object FuriganaContext : ReaderSelectionCommand {
+        override val source = "window.hoshiSelection.nativeSelectionContext(true)"
+    }
+
     data object NativeContext : ReaderSelectionCommand {
         override val source = "window.hoshiSelection.nativeSelectionContext()"
     }

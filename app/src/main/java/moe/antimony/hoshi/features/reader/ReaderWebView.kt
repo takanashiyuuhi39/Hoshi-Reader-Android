@@ -82,6 +82,7 @@ import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.BookEntry
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.features.reader.furigana.AutoFuriganaEngine
+import moe.antimony.hoshi.features.reader.furigana.FuriganaAnchor
 import moe.antimony.hoshi.features.reader.furigana.FuriganaOverrideEditor
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.UiText
@@ -284,7 +285,8 @@ fun ReaderWebView(
     }
     val autoEnabled = readerSettings.autoFuriganaEnabled && readerSettings.viewMode == ReaderViewMode.Paginated &&
         contentLanguageProfile == ContentLanguageProfile.Japanese
-    var correction by remember(book) { mutableStateOf<String?>(null) }
+    val correctionLabel = if (autoEnabled) stringResource(R.string.furigana_correct) else null
+    var correction by remember(book) { mutableStateOf<Pair<String, FuriganaAnchor?>?>(null) }
     val matcher = if (autoEnabled) {
         remember(appContainer, bookId) { appContainer.furiganaOverrides.forBook(bookId) }
             .collectAsStateWithLifecycle(initialValue = null).value
@@ -1025,8 +1027,22 @@ fun ReaderWebView(
     fun popupById(popupId: String): LookupPopupItem? =
         stateHolder.lookupPopups.firstOrNull { it.id == popupId }
 
+    fun correctFurigana(text: String, chapter: Int?, offset: Int?) {
+        if (!autoEnabled || text.isBlank()) return
+        val index = chapter ?: stateHolder.readerPosition.displayedPosition.index
+        if (index != stateHolder.readerPosition.displayedPosition.index) return
+        val path = book.chapters.getOrNull(index)?.href ?: return
+        correction = text to offset?.let { FuriganaAnchor(path, it) }
+        closeLookupPopupsAndSelection()
+    }
+
     fun handleReaderPopupBridgeMessage(message: ReaderLookupPopupBridgeMessage) {
         when (message) {
+            is ReaderLookupPopupBridgeMessage.CorrectFurigana -> {
+                val root = stateHolder.lookupPopups.firstOrNull() ?: return
+                if (root.id != message.popupId || root.correctionText() != message.text) return
+                correctFurigana(message.text, root.readerChapterIndex, message.offset)
+            }
             is ReaderLookupPopupBridgeMessage.OpenLink -> context.openPopupExternalLink(message.url)
             is ReaderLookupPopupBridgeMessage.TapOutside -> {
                 val index = popupIndex(message.popupId).takeIf { it >= 0 } ?: return
@@ -2291,9 +2307,11 @@ fun ReaderWebView(
                     sasayakiPlayer?.isPlaying == true,
                     ttsAvailable, ttsState.playing, ttsState.canStart, ttsLookupPause.resumeAction,
                     readerPopupIframeUrl,
+                    correctionLabel,
                     rootSelectionHighlight,
                 ) {
                     readerLookupPopupFramePayloads(
+                        furiganaLabel = correctionLabel,
                         popups = themedLookupPopups,
                         histories = readerPopupHistories,
                         viewport = readerLookupPopupViewport,
@@ -2419,7 +2437,9 @@ fun ReaderWebView(
                             onHighlightChanged = ::changeHighlight,
                             ttsEnabled = ttsEnabled,
                             onTtsReplacementSelected = { selection -> if (ttsEnabled) ttsSelection = selection },
-                            onCorrectFurigana = if (autoEnabled) ({ text -> correction = text }) else null,
+                            onCorrectFurigana = if (autoEnabled) ({ selection ->
+                                correctFurigana(selection.text, selection.chapterIndex, selection.furiganaOffset)
+                            }) else null,
                             readerPopupBridgeHolder = readerPopupBridgeHolder,
                             readerPopupResourceHandler = readerPopupResourceHandler,
                             readerPopupFrames = readerLookupPopupPayloads,
@@ -2576,7 +2596,9 @@ fun ReaderWebView(
             scrubbing = scrubbing,
         )
         correction?.takeIf { autoEnabled }?.let { selected ->
-            FuriganaOverrideEditor(bookId, readerSettings.forceKuromoji, selected) { correction = null }
+            FuriganaOverrideEditor(bookId, readerSettings.forceKuromoji, selected.first, anchor = selected.second) {
+                correction = null
+            }
         }
         if (showAppearance) {
             ReaderAppearanceSheet(

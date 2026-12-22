@@ -120,7 +120,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Hoshi Debug"
+            manifestPlaceholders["appLabel"] = "Hoshi Yomi"
             ndk {
                 abiFilters += listOf("arm64-v8a", "x86_64")
             }
@@ -128,7 +128,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            manifestPlaceholders["appLabel"] = "Hoshi Reader"
+            manifestPlaceholders["appLabel"] = "Hoshi Yomi"
             ndk {
                 // Each release APK targets one ABI. CI publishes ARM builds, and debug also supports x86_64.
                 //noinspection ChromeOsAbiSupport
