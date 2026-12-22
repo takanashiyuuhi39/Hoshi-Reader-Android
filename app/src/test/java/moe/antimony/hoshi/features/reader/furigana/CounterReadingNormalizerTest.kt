@@ -37,6 +37,16 @@ class CounterReadingNormalizerTest {
         )) assertEquals(tokens, CounterReadingNormalizer.normalize(tokens))
     }
 
+    @Test fun onlyStandalonePronounsUseConversationalWatashi() {
+        fun spans(surface: String, pos: String, detail: String, reading: String) =
+            JapaneseFuriganaTokenizer { listOf(FuriganaToken(surface, reading, pos, detail, 1)) }.readings("「$surface」")
+        assertEquals(listOf(RubySpan(1, 2, "わたし")), spans("私", "代名詞", "*", "ワタクシ"))
+        assertEquals(listOf(RubySpan(1, 2, "わたし")), spans("私", "名詞", "代名詞,一般", "ワタクシ"))
+        assertEquals(listOf(RubySpan(1, 2, "し")), spans("私", "名詞", "一般", "シ"))
+        assertEquals(listOf(RubySpan(1, 3, "しりつ")), spans("私立", "名詞", "一般", "シリツ"))
+        assertEquals(listOf(RubySpan(1, 4, "しせいかつ")), spans("私生活", "名詞", "一般", "シセイカツ"))
+    }
+
     @Test fun actualIpadic() = verifyTokenizer(KuromojiTokenizer())
 
     companion object {

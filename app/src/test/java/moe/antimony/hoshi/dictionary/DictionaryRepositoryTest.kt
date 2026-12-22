@@ -821,11 +821,21 @@ class DictionaryRepositoryTest {
     }
 
     @Test
-    fun recommendedDictionariesKeepJapaneseListAndAddEnglishWtyList() {
+    fun recommendationsHaveUniqueIdsAndBelongToTheCorrectLanguageAndType() {
+        assertEquals(RecommendedDictionaries.size, RecommendedDictionaries.distinctBy { it.id }.size)
+        val urls = RecommendedDictionaries.map {
+            assertTrue(it.indexUrl.isNotEmpty() xor it.downloadUrl.isNotEmpty())
+            it.indexUrl.ifEmpty { it.downloadUrl }
+        }
+        assertEquals(urls.size, urls.distinct().size)
+        val japanese = recommendedDictionariesForLanguage(ContentLanguageProfile.JapaneseLanguageId)
         assertEquals(
-            listOf("jmdict", "jmnedict", "jiten", "jitendex"),
-            recommendedDictionariesForLanguage(ContentLanguageProfile.JapaneseLanguageId).map { it.id },
+            listOf("jmdict", "jmnedict", "jiten", "jitendex", "wty-ja-zh", "wty-ja-ja", "jitendex-zh",
+                "nihongo-bunkei-jiten", "pixiv-light", "kanjidic-english"),
+            japanese.map { it.id },
         )
+        assertEquals("kanjidic-english", japanese.single { it.type == DictionaryType.Kanji }.id)
+        assertTrue(japanese.drop(4).dropLast(1).all { it.type == DictionaryType.Term })
         assertEquals(
             "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/JMdict_english_without_proper_names.json",
             RecommendedDictionaries.first { it.id == "jmdict" }.indexUrl,

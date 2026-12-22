@@ -25,8 +25,14 @@ internal enum class SudachiEdition(val asset: Long, val bytes: Long, val zipHash
     val url get() = "https://api.github.com/repos/WorksApplications/SudachiDict/releases/assets/$asset"
 }
 
-internal data class SudachiState(val fingerprint: String? = null, val installed: Boolean = false) {
-    val edition get() = SudachiEdition.entries.firstOrNull { it.dicHash == fingerprint }
+internal enum class InstalledSudachi { Core, Small, Local }
+
+internal data class SudachiState(
+    val fingerprint: String? = null,
+    val installed: Boolean = false,
+    val kind: InstalledSudachi? = null,
+) {
+    fun has(edition: SudachiEdition) = kind?.name == edition.name
 }
 
 /** Blocking operations run on the repository's IO dispatcher. Publication never closes a dictionary in use. */
@@ -35,6 +41,7 @@ internal class SudachiDictManager(
     private val open: (File) -> DictionaryTokenizer = ::SudachiTokenizer,
 ) : AutoCloseable {
     private val file = File(directory, "system.dic")
+    private val metadata = File(directory, "system.kind")
     private val lock = ReentrantReadWriteLock()
     private var active: DictionaryTokenizer? = null
     private val current = MutableStateFlow(SudachiState())
@@ -46,7 +53,9 @@ internal class SudachiDictManager(
         if (!file.isFile) return
         try {
             val hash = file.inputStream().use { it.digestTo(null) }
-            publish(validate(file), hash)
+            val next = validate(file)
+            val kind = readKind(hash) ?: identify(hash).also { saveKind(hash, it) }
+            publish(next, hash, kind)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -85,10 +94,36 @@ internal class SudachiDictManager(
                 next.close()
                 throw failure
             }
-            publish(next, dicHash)
+            val kind = identify(dicHash)
+            saveKind(dicHash, kind)
+            publish(next, dicHash, kind)
         } finally {
             archive.delete()
             candidate.delete()
+        }
+    }
+
+    private fun identify(hash: String): InstalledSudachi = when (hash) {
+        SudachiEdition.Core.dicHash -> InstalledSudachi.Core
+        SudachiEdition.Small.dicHash -> InstalledSudachi.Small
+        else -> InstalledSudachi.Local
+    }
+
+    // Keep the edition across future release pin changes. A stale record after an interrupted
+    // replacement cannot describe a different dictionary, and older installs need no redownload.
+    private fun readKind(hash: String): InstalledSudachi? = try {
+        val record = metadata.readText()
+        InstalledSudachi.entries.firstOrNull { record == "$hash:" + it.name }
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun saveKind(hash: String, kind: InstalledSudachi) {
+        try {
+            metadata.writeText("$hash:" + kind.name)
+        } catch (_: IOException) {
+            // Optional metadata can be reconstructed from the committed dictionary.
+            metadata.delete()
         }
     }
 
@@ -118,10 +153,10 @@ internal class SudachiDictManager(
         }
     }
 
-    private fun publish(next: DictionaryTokenizer?, hash: String?) = lock.write {
+    private fun publish(next: DictionaryTokenizer?, hash: String?, kind: InstalledSudachi? = null) = lock.write {
         val old = active
         active = next
-        current.value = SudachiState(hash, file.isFile)
+        current.value = SudachiState(hash, file.isFile, kind)
         try {
             old?.close()
         } catch (_: IOException) {
@@ -134,6 +169,7 @@ internal class SudachiDictManager(
     @Synchronized
     fun delete() {
         Files.deleteIfExists(file.toPath())
+        metadata.delete()
         publish(null, null)
     }
 

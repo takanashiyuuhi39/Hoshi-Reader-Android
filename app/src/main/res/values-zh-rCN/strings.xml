@@ -440,6 +440,9 @@
     <string name="reader_furigana_toggle">点击显示</string>
     <string name="reader_furigana_hidden">隐藏</string>
     <string name="reader_auto_furigana">为日文自动生成振假名</string>
+    <string name="reader_auto_furigana_color">区分自动假名颜色</string>
+    <string name="sudachi_installed_core">已下载 Core</string>
+    <string name="sudachi_installed_small">已下载 Small</string>
     <string name="sudachi_manage">振假名引擎与辞典</string>
     <string name="sudachi_builtin">Kuromoji（内置）</string>
     <string name="sudachi_core">Sudachi Core</string>

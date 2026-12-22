@@ -7,7 +7,8 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ### Added
 
-- In **Appearance → Text**, turn on automatic furigana in Japanese paginated and paragraph reading to add readings for kanji and common counters while preserving the book’s own readings, with a choice of built-in Kuromoji or a downloaded or imported Sudachi dictionary.
+- In **Appearance → Text**, generate furigana for Japanese paginated and paragraph reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
+- Japanese profiles can download Japanese–Chinese and Japanese–Japanese Wiktionary, Jitendex 中文版, 日本語文型辞典, PixivLight and KANJIDIC English from the dictionary list.
 
 ## [v1.6.0] - 2026-12-21
 

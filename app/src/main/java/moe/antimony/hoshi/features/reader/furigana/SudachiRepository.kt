@@ -62,6 +62,7 @@ internal class SudachiRepository @Inject constructor(
     fun delete() = start { manager.delete() }
 
     fun download(edition: SudachiEdition) = start {
+        if (manager.state.value.has(edition)) return@start
         val connection = URL(edition.url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 20_000

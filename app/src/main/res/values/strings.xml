@@ -452,6 +452,9 @@
     <string name="reader_furigana_toggle">Toggle</string>
     <string name="reader_furigana_hidden">Hidden</string>
     <string name="reader_auto_furigana">Generate furigana for Japanese text</string>
+    <string name="reader_auto_furigana_color">Distinguish automatic furigana by color</string>
+    <string name="sudachi_installed_core">Core downloaded</string>
+    <string name="sudachi_installed_small">Small downloaded</string>
     <string name="sudachi_manage">Furigana engine and dictionary</string>
     <string name="sudachi_builtin">Kuromoji (built in)</string>
     <string name="sudachi_core">Sudachi Core</string>

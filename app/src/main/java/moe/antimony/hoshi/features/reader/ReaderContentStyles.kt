@@ -67,6 +67,16 @@ internal data class ReaderGeneratedLayout(
 }
 
 internal object ReaderContentStyles {
+    fun autoFuriganaColor(settings: ReaderSettings, systemDark: Boolean): String {
+        if (!settings.autoFuriganaEnabled || !settings.distinguishAutoFurigana) return "currentColor"
+        val dark = settings.usesDarkInterface(systemDark)
+        return when {
+            settings.eInkMode -> if (dark) "#CCCCCC" else "#444444"
+            dark -> "#7CB3FF"
+            else -> "#4A7FB5"
+        }
+    }
+
     fun styleTag(
         settings: ReaderSettings = ReaderSettings(),
         fontFaceUrl: String? = null,
@@ -200,11 +210,17 @@ internal object ReaderContentStyles {
         } else {
             ""
         }
-        val furiganaCss = when (settings.furiganaMode) {
+        val visibilityCss = when (settings.furiganaMode) {
             FuriganaMode.Hidden -> "rt { display: none !important; }"
             FuriganaMode.Dimmed -> "rt { font-size: 0.45em; } ruby > rt, ruby > rp { opacity: 0.4 !important; }"
             FuriganaMode.Off, FuriganaMode.Toggle -> "rt { font-size: 0.45em; }"
         }
+        val furiganaCss = if (settings.autoFuriganaEnabled && !settings.continuousMode &&
+            contentLanguageProfile.id == ContentLanguageProfile.JapaneseLanguageId
+        ) {
+            val color = autoFuriganaColor(settings, systemDark)
+            "$visibilityCss\nruby.hoshi-auto-furigana > rt { color: var(--hoshi-auto-furigana-color, $color) !important; }"
+        } else visibilityCss
         val generatedLayout = ReaderGeneratedLayout.from(settings)
         val layoutCss = when (settings.viewMode) {
             ReaderViewMode.Continuous -> {

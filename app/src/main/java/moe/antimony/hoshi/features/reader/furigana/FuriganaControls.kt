@@ -31,10 +31,11 @@ internal fun FuriganaControls(forceKuromoji: Boolean, onForce: (Boolean) -> Unit
     val select = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) repository.importFile(uri)
     }
-    val installed = when (dictionary.edition) {
-        SudachiEdition.Core -> stringResource(R.string.sudachi_core)
-        SudachiEdition.Small -> stringResource(R.string.sudachi_small)
-        null -> stringResource(if (dictionary.fingerprint != null) R.string.sudachi_local else R.string.sudachi_unavailable)
+    val installed = when (dictionary.kind) {
+        InstalledSudachi.Core -> stringResource(R.string.sudachi_core)
+        InstalledSudachi.Small -> stringResource(R.string.sudachi_small)
+        InstalledSudachi.Local -> stringResource(R.string.sudachi_local)
+        null -> stringResource(R.string.sudachi_unavailable)
     }
     val engine = if (forceKuromoji || dictionary.fingerprint == null) stringResource(R.string.sudachi_builtin) else installed
     SettingsActionRow(
@@ -61,11 +62,13 @@ internal fun FuriganaControls(forceKuromoji: Boolean, onForce: (Boolean) -> Unit
                         ?: stringResource(R.string.sudachi_busy))
                 } else {
                     operation.error?.let { Text(it.asString()) }
-                    TextButton(onClick = { repository.download(SudachiEdition.Core) }) {
-                        Text(stringResource(R.string.sudachi_get_core))
+                    val hasCore = dictionary.has(SudachiEdition.Core)
+                    TextButton(enabled = !hasCore, onClick = { repository.download(SudachiEdition.Core) }) {
+                        Text(stringResource(if (hasCore) R.string.sudachi_installed_core else R.string.sudachi_get_core))
                     }
-                    TextButton(onClick = { repository.download(SudachiEdition.Small) }) {
-                        Text(stringResource(R.string.sudachi_get_small))
+                    val hasSmall = dictionary.has(SudachiEdition.Small)
+                    TextButton(enabled = !hasSmall, onClick = { repository.download(SudachiEdition.Small) }) {
+                        Text(stringResource(if (hasSmall) R.string.sudachi_installed_small else R.string.sudachi_get_small))
                     }
                     TextButton(onClick = { select.launch(arrayOf("*/*")) }) {
                         Text(stringResource(R.string.sudachi_import))

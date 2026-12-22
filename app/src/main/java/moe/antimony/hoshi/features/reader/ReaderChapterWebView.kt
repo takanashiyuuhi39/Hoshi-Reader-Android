@@ -592,6 +592,7 @@ internal data class ReaderAppearanceUpdateKey(
     val backgroundColorCss: String,
     val textColorCss: String,
     val eInkLineColorCss: String,
+    val autoFuriganaColorCss: String,
     val eInkModeCss: String,
     val verticalWritingCss: String,
     val textAnimation: Boolean,
@@ -610,6 +611,7 @@ internal fun readerAppearanceUpdateKey(
         backgroundColorCss = settings.backgroundColorCss(systemDark),
         textColorCss = settings.textColorCss(systemDark),
         eInkLineColorCss = if (settings.usesDarkInterface(systemDark)) "#fff" else "#000",
+        autoFuriganaColorCss = ReaderContentStyles.autoFuriganaColor(settings, systemDark),
         eInkModeCss = if (settings.eInkMode) "1" else "0",
         verticalWritingCss = if (settings.verticalWriting) "1" else "0",
         textAnimation = settings.textAnimation,
@@ -1389,6 +1391,7 @@ private fun readerAppearanceScript(
 ): String {
     val backgroundColor = readerJavaScriptStringLiteral(appearanceUpdateKey.backgroundColorCss)
     val textColor = readerJavaScriptStringLiteral(appearanceUpdateKey.textColorCss)
+    val autoFuriganaColor = readerJavaScriptStringLiteral(appearanceUpdateKey.autoFuriganaColorCss)
     val eInkLineColor = readerJavaScriptStringLiteral(appearanceUpdateKey.eInkLineColorCss)
     val eInkMode = readerJavaScriptStringLiteral(appearanceUpdateKey.eInkModeCss)
     val verticalWriting = readerJavaScriptStringLiteral(appearanceUpdateKey.verticalWritingCss)
@@ -1400,6 +1403,7 @@ private fun readerAppearanceScript(
         (function() {
           document.documentElement.style.setProperty('--hoshi-background-color', $backgroundColor);
           document.documentElement.style.setProperty('--hoshi-text-color', $textColor);
+          document.documentElement.style.setProperty('--hoshi-auto-furigana-color', $autoFuriganaColor);
           document.documentElement.style.setProperty('--hoshi-eink-line-color', $eInkLineColor);
           document.documentElement.style.setProperty('--hoshi-reader-eink-mode', $eInkMode);
           document.documentElement.dataset.hoshiReaderEinkMode = $eInkMode === '1' ? 'true' : 'false';

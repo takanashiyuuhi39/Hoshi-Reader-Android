@@ -11,6 +11,28 @@ import org.junit.Test
 
 class ReaderSettingsTest {
     @Test
+    fun generatedRubyUsesThemeColorWithoutChangingVisibilityOrPagination() {
+        val settings = ReaderSettings(autoFuriganaEnabled = true, theme = ReaderTheme.Light)
+        val off = settings.copy(distinguishAutoFurigana = false)
+        val selector = "ruby.hoshi-auto-furigana > rt"
+        fun css(value: ReaderSettings) = ReaderContentStyles.styleTag(value)
+        assertTrue(css(settings).contains("$selector { color: var(--hoshi-auto-furigana-color, #4A7FB5)"))
+        assertTrue(css(settings.copy(theme = ReaderTheme.Dark)).contains("--hoshi-auto-furigana-color, #7CB3FF"))
+        assertTrue(css(settings.copy(eInkMode = true)).contains("--hoshi-auto-furigana-color, #444444"))
+        assertTrue(css(off).contains("--hoshi-auto-furigana-color, currentColor"))
+        assertFalse(css(settings.copy(autoFuriganaEnabled = false)).contains(selector))
+        assertFalse(css(settings.copy(viewMode = ReaderViewMode.Continuous)).contains(selector))
+        assertEquals(settings.readerContentReloadKey(), off.readerContentReloadKey())
+        assertFalse(readerAppearanceUpdateKey(settings, false, 0L, 0L) == readerAppearanceUpdateKey(off, false, 0L, 0L))
+        for (mode in FuriganaMode.entries) {
+            val style = css(settings.copy(furiganaMode = mode))
+            assertTrue(style.contains(selector))
+            assertEquals(mode == FuriganaMode.Hidden, style.contains("rt { display: none !important; }"))
+            assertEquals(mode == FuriganaMode.Dimmed, style.contains("ruby > rp { opacity: 0.4 !important; }"))
+        }
+    }
+
+    @Test
     fun projectedReaderUsesIndependentEInkBrightness() {
         for (dark in listOf(false, true)) {
             val settings = ReaderSettings(

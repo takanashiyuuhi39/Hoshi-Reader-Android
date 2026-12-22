@@ -44,7 +44,8 @@ class SudachiDictManagerTest {
         assertThrows(IOException::class.java) { manager.install("valid".byteInputStream(), SudachiEdition.Core) }
         assertEquals(first, manager.state.value)
         assertEquals(false, opened.single().closed)
-        assertEquals(listOf("system.dic"), folder.root.list()?.toList())
+        assertEquals(setOf("system.dic", "system.kind"), folder.root.list()?.toSet())
+        assertEquals(InstalledSudachi.Local, first.kind)
         manager.install("valid2".byteInputStream())
         assertEquals(true, opened.first().closed)
         manager.delete()
@@ -89,6 +90,28 @@ class SudachiDictManagerTest {
         }
     }
 
+    @Test fun installKindSurvivesRestartAndStaleMetadataCannotDisableDownloads() {
+        val manager = SudachiDictManager(folder.root) { TestDictionary() }
+        manager.install("local".byteInputStream())
+        val hash = manager.state.value.fingerprint
+        val metadata = File(folder.root, "system.kind")
+        assertEquals("$hash:Local", metadata.readText())
+        for (edition in SudachiEdition.entries) {
+            manager.close()
+            // A previously supported official build whose checksum differs from the current pin.
+            metadata.writeText("$hash:" + edition.name)
+            manager.load()
+            assertEquals(listOf(edition), SudachiEdition.entries.filter(manager.state.value::has))
+        }
+        manager.close()
+        metadata.writeText("wrong:Core")
+        manager.load()
+        assertEquals(InstalledSudachi.Local, manager.state.value.kind)
+        manager.delete()
+        assertEquals(false, metadata.exists())
+        assertEquals(false, SudachiEdition.entries.any(manager.state.value::has))
+    }
+
     @Test fun corruptOnDiskFallsBackAndRemainsDeletable() {
         File(folder.root, "system.dic").writeText("broken")
         File(folder.root, "stage-partial").writeText("partial")
@@ -107,7 +130,12 @@ class SudachiDictManagerTest {
             for (edition in SudachiEdition.entries) {
                 val zip = File(location, "sudachi-" + edition.name.lowercase() + ".zip")
                 zip.inputStream().use { manager.install(it, edition) }
-                assertEquals(edition, manager.state.value.edition)
+                assertEquals(true, manager.state.value.has(edition))
+                manager.close()
+                manager.load()
+                assertEquals(true, manager.state.value.has(edition))
+                assertEquals(listOf(edition), SudachiEdition.entries.filter(manager.state.value::has))
+                assertEquals(RubySpan(0, 1, "わたし"), manager.tokenizer(edition.dicHash).readings("私は").first())
                 CounterReadingNormalizerTest.verifyTokenizer(manager.tokenizer(edition.dicHash))
                 // Windows prevents replacing an existing memory-mapped destination.
                 manager.delete()

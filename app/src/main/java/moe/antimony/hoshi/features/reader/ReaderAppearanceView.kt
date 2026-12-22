@@ -235,6 +235,13 @@ private fun ReaderAppearanceContent(
                                 onCheckedChange = { checked -> onSettingsChange { it.copy(autoFuriganaEnabled = checked) } },
                             )
                             if (settings.autoFuriganaEnabled) {
+                                SettingsSwitchRow(
+                                    label = stringResource(R.string.reader_auto_furigana_color),
+                                    checked = settings.distinguishAutoFurigana,
+                                    onCheckedChange = { checked ->
+                                        onSettingsChange { it.copy(distinguishAutoFurigana = checked) }
+                                    },
+                                )
                                 FuriganaControls(settings.forceKuromoji) { force ->
                                     onSettingsChange { it.copy(forceKuromoji = force) }
                                 }

@@ -827,7 +827,10 @@ and copying an asset snapshot creates independent template caches.
   can force built-in Kuromoji or prefer Sudachi Mode C. `SudachiRepository`
   runs downloads and SAF imports on IO. `SudachiDictManager` validates staged
   files before atomic replacement of the app-wide `filesDir/furigana/system.dic`.
-  Readers share the mapped dictionary under a read lock, creating a tokenizer
+  The adjacent `system.kind` records the edition against the dictionary digest.
+  Reader profiles control generated ruby color via the live appearance update,
+  without invalidating page geometry. Readers share the mapped dictionary
+  under a read lock, creating a tokenizer
   per call. Replacement and deletion close the old dictionary under a write lock.
   Foreground, preview and idle measurement share a per-book chapter cache.
   Both chapter and page keys include the engine and dictionary digest. Preserve original text offsets,
