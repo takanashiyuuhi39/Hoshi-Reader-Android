@@ -2,7 +2,7 @@ package moe.antimony.hoshi.features.reader.furigana
 
 internal data class RubySpan(val start: Int, val end: Int, val reading: String)
 
-internal fun Char.isKanji(): Boolean = this in '\u4e00'..'\u9fff' || this in '\u3400'..'\u4dbf' || this == '々'
+internal fun Char.isKanji(): Boolean = this in '\u4e00'..'\u9fff' || this in '\u3400'..'\u4dbf' || this == '々' || this == '〇'
 
 internal fun String.hiragana(): String = buildString(length) {
     for (c in this@hiragana) append(if (c in 'ァ'..'ヶ') c - 0x60 else c)

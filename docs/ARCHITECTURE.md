@@ -823,7 +823,8 @@ and copying an asset snapshot creates independent template caches.
   descendant size limits and the continuous body's reader-configured insets.
 - For Japanese paginated and paragraph reading, optional automatic furigana
   runs in the chapter resource interceptor before WebView builds text indexes.
-  `features/reader/furigana` normalizes counters before kana alignment. Profiles
+  `features/reader/furigana` normalizes counters and fills missing kanji number
+  readings before kana alignment. Profiles
   can force built-in Kuromoji or prefer Sudachi Mode C. `SudachiRepository`
   runs downloads and SAF imports on IO. `SudachiDictManager` validates staged
   files before atomic replacement of the app-wide `filesDir/furigana/system.dic`.

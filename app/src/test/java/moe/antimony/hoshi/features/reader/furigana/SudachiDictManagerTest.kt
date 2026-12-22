@@ -136,7 +136,14 @@ class SudachiDictManagerTest {
                 assertEquals(true, manager.state.value.has(edition))
                 assertEquals(listOf(edition), SudachiEdition.entries.filter(manager.state.value::has))
                 assertEquals(RubySpan(0, 1, "わたし"), manager.tokenizer(edition.dicHash).readings("私は").first())
-                CounterReadingNormalizerTest.verifyTokenizer(manager.tokenizer(edition.dicHash))
+                val tokenizer = manager.tokenizer(edition.dicHash)
+                CounterReadingNormalizerTest.verifyTokenizer(tokenizer)
+                if (edition == SudachiEdition.Core) {
+                    val first = tokenizer.tokenize("五千円").first()
+                    assertEquals("五千", first.surface)
+                    assertNull(first.reading)
+                    KanjiNumberReaderTest.verifyAmounts(tokenizer)
+                }
                 // Windows prevents replacing an existing memory-mapped destination.
                 manager.delete()
             }

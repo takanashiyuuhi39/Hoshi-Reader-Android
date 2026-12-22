@@ -34,7 +34,12 @@ class CounterReadingNormalizerTest {
             listOf(number("六"), counter("本", 2)),
             listOf(number("三"), counter("本", 1).copy(detail = "一般")),
             listOf(number("十"), number("一", 1), counter("人", 2)),
-        )) assertEquals(tokens, CounterReadingNormalizer.normalize(tokens))
+        )) {
+            val normalized = CounterReadingNormalizer.normalize(tokens)
+            // Missing numeral readings are filled, but unrelated tokens must not be merged.
+            assertEquals(tokens, normalized.map { it.copy(reading = null) })
+            assertEquals(null, normalized.last().reading)
+        }
     }
 
     @Test fun onlyStandalonePronounsUseConversationalWatashi() {

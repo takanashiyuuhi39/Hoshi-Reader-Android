@@ -25,7 +25,7 @@ internal object CounterReadingNormalizer {
         "分" to "ふん", "階" to "かい", "歳" to "さい", "着" to "ちゃく", "発" to "はつ", "泊" to "はく", "軒" to "けん",
     )
     private val month = Regex("(?:[一二三四五六七八九]|十[一二]?|[1-9１-９]|1[012]|１[０１２])月")
-    private val numeric = Regex("[一二三四五六七八九十百千何]+")
+    private val numeric = Regex("[〇零一二三四五六七八九十百千万億兆何]+")
     private fun FuriganaToken.number() = numeric.matches(surface) &&
         (pos == "数詞" || pos == "名詞" && detail.startsWith("数") || surface == "何" && pos == "代名詞")
     private fun FuriganaToken.counter() = pos == "接尾辞" || pos == "助数詞" ||
@@ -39,6 +39,14 @@ internal object CounterReadingNormalizer {
         return previous.surface == "月" && number.end == previous.start && month.matches(number.surface + "月")
     }
 
+    // Sudachi JoinNumericPlugin can mark a whole numeral OOV. Synthesize only after
+    // counter matching, so 一人, 二十歳 and other contextual readings take precedence.
+    private fun FuriganaToken.withNumberReading(): FuriganaToken {
+        if (!reading.isNullOrBlank() && reading.trim() != "*") return this
+        val kana = KanjiNumberReader.read(surface) ?: return this
+        return copy(reading = kana)
+    }
+
     fun normalize(tokens: List<FuriganaToken>): List<FuriganaToken> = buildList {
         var i = 0
         while (i < tokens.size) {
@@ -48,15 +56,12 @@ internal object CounterReadingNormalizer {
             if (first.number()) {
                 while (next < tokens.size && tokens[next].start == tokens[next - 1].end && tokens[next].number()) next++
                 val suffix = tokens.getOrNull(next)
-                if (suffix == null || suffix.start != tokens[next - 1].end ||
-                    !(suffix.counter() || first.surface == "何" && suffix.surface == "本" && suffix.pos == "接頭辞")
+                if (suffix != null && suffix.start == tokens[next - 1].end &&
+                    (suffix.counter() || first.surface == "何" && suffix.surface == "本" && suffix.pos == "接頭辞")
                 ) {
-                    addAll(tokens.subList(i, next))
-                    i = next
-                    continue
+                    next++
+                    surface = tokens.subList(i, next).joinToString("") { it.surface }
                 }
-                next++
-                surface = tokens.subList(i, next).joinToString("") { it.surface }
             }
             // Mode C sometimes supplies a complete word. Preserve lexical readings such as 日本.
             val reading = when {
@@ -71,9 +76,8 @@ internal object CounterReadingNormalizer {
                     regular(surface)
                 else -> null
             }
-            if (reading == null && next == i + 1) add(first)
-            else if (reading == null) addAll(tokens.subList(i, next))
-            else add(first.copy(surface = surface, reading = reading))
+            if (reading != null) add(first.copy(surface = surface, reading = reading))
+            else for (index in i until next) add(tokens[index].withNumberReading())
             i = next
         }
     }
