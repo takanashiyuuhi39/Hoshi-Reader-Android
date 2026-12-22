@@ -3,6 +3,9 @@ package moe.antimony.hoshi.dictionary
 import android.content.ContentResolver
 import android.net.Uri
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import moe.antimony.hoshi.importing.ImportFileType
 import moe.antimony.hoshi.importing.validateImportFile
 import java.io.File
@@ -75,6 +78,8 @@ internal class DictionaryImportDataSource(
         lowRamImport: Boolean,
         resolveTarget: (DictionaryType, ImportedDictionary) -> File,
         publish: (commit: () -> Boolean) -> Unit,
+        remoteIndex: DictionaryIndex? = null,
+        onDownloaded: (() -> Unit)? = null,
     ) {
         importRootDirectory.mkdirs()
         val importId = UUID.randomUUID()
@@ -84,12 +89,13 @@ internal class DictionaryImportDataSource(
             input.use { source ->
                 tempZip.outputStream().use { output -> source.copyTo(output) }
             }
+            onDownloaded?.invoke()
             stagingRoot.mkdirs()
             val result = nativeBridge.importDictionary(tempZip.absolutePath, stagingRoot.absolutePath, lowRamImport)
             if (!result.success) throw DictionaryImportException.fromNative(result.error)
             val targetTypes = result.detectedTypes()
             if (targetTypes.isEmpty()) throw DictionaryImportException(DictionaryImportFailureKind.UnsupportedContents)
-            commitStagedDictionariesByType(stagingRoot, targetTypes, resolveTarget, publish)
+            commitStagedDictionariesByType(stagingRoot, targetTypes, resolveTarget, publish, remoteIndex)
         } finally {
             tempZip.delete()
             stagingRoot.deleteRecursively()
@@ -101,6 +107,7 @@ internal class DictionaryImportDataSource(
         typeDirectory: File,
         lowRamImport: Boolean = false,
         shouldSkip: (DictionaryIndex) -> Boolean = { false },
+        remoteIndex: DictionaryIndex? = null,
     ): List<ImportedDictionary> {
         typeDirectory.mkdirs()
         val importId = UUID.randomUUID()
@@ -115,7 +122,7 @@ internal class DictionaryImportDataSource(
             stagingRoot.mkdirs()
             val result = nativeBridge.importDictionary(tempZip.absolutePath, stagingRoot.absolutePath, lowRamImport)
             if (!result.success) throw DictionaryImportException.fromNative(result.error)
-            return commitStagedDictionaries(stagingRoot, typeDirectory)
+            return commitStagedDictionaries(stagingRoot, typeDirectory, remoteIndex)
         } finally {
             tempZip.delete()
             stagingRoot.deleteRecursively()
@@ -132,13 +139,13 @@ internal class DictionaryImportDataSource(
         }
     }
 
-    private fun commitStagedDictionaries(stagingRoot: File, typeDirectory: File): List<ImportedDictionary> {
+    private fun commitStagedDictionaries(stagingRoot: File, typeDirectory: File, remoteIndex: DictionaryIndex?): List<ImportedDictionary> {
         val importedDictionaries = stagingRoot.listFiles()?.filter(File::isDirectory).orEmpty()
         if (importedDictionaries.isEmpty()) throw DictionaryImportException(DictionaryImportFailureKind.UnsupportedContents)
         return importedDictionaries.map { stagedDictionary ->
             val imported = ImportedDictionary(
                 fileName = stagedDictionary.name,
-                index = readDictionaryIndexFile(stagedDictionary.resolve("index.json")),
+                index = readDictionaryIndexFile(stagedDictionary.resolve("index.json"), remoteIndex),
             )
             commitStagedDictionary(stagedDictionary, typeDirectory.resolve(stagedDictionary.name))
             imported
@@ -150,13 +157,14 @@ internal class DictionaryImportDataSource(
         targetTypes: Set<DictionaryType>,
         resolveTarget: (DictionaryType, ImportedDictionary) -> File,
         publish: (commit: () -> Boolean) -> Unit,
+        remoteIndex: DictionaryIndex?,
     ) {
         val stagedDictionaries = stagingRoot.listFiles()?.filter(File::isDirectory).orEmpty()
         if (stagedDictionaries.isEmpty()) throw DictionaryImportException(DictionaryImportFailureKind.UnsupportedContents)
         stagedDictionaries.forEach { stagedDictionary ->
             val imported = ImportedDictionary(
                 fileName = stagedDictionary.name,
-                index = readDictionaryIndexFile(stagedDictionary.resolve("index.json")),
+                index = readDictionaryIndexFile(stagedDictionary.resolve("index.json"), remoteIndex),
             )
             targetTypes.forEach { type ->
                 val copyRoot = stagingRoot.resolve(".dictionary-copy-${UUID.randomUUID()}")
@@ -172,8 +180,18 @@ internal class DictionaryImportDataSource(
         }
     }
 
-    private fun readDictionaryIndexFile(indexFile: File): DictionaryIndex =
-        json.decodeFromString<DictionaryIndex>(indexFile.readText())
+    private fun readDictionaryIndexFile(indexFile: File, remote: DictionaryIndex?): DictionaryIndex {
+        val source = indexFile.readText()
+        val index = json.decodeFromString<DictionaryIndex>(source)
+        if (remote == null || remote.indexUrl.isBlank() || remote.downloadUrl.isBlank()) return index
+        // Add update metadata before publication. Keep the archive revision and unknown publisher fields.
+        val fields = json.parseToJsonElement(source).jsonObject.toMutableMap()
+        fields["isUpdatable"] = JsonPrimitive(true)
+        fields["indexUrl"] = JsonPrimitive(remote.indexUrl)
+        fields["downloadUrl"] = JsonPrimitive(remote.downloadUrl)
+        indexFile.writeText(JsonObject(fields).toString())
+        return index.copy(isUpdatable = true, indexUrl = remote.indexUrl, downloadUrl = remote.downloadUrl)
+    }
 
     private fun commitStagedDictionary(stagedDictionary: File, target: File) {
         val replacementBackup = target.takeIf(File::exists)?.let { existing ->

@@ -645,6 +645,38 @@ class DictionaryRepositoryTest {
     }
 
     @Test
+    fun urlImportDetectsMultipleTypesDeduplicatesAndRetainsUpdateMetadata() {
+        val files = temporaryFolder.newFolder()
+        val storage = DictionaryStorageDataSource(files, ProfileRepository(files))
+        val bridge = ImportingDictionaryNativeBridge(NativeDictionaryImportResult(
+            success = true, title = "Sample", termCount = 4, metaCount = 0, freqCount = 2, pitchCount = 1, mediaCount = 0,
+        ))
+        val url = "https://example.org/index.json"
+        val zip = "https://example.org/file"
+        val installed = DictionaryIndex("Sample", revision = "42")
+        val remote = FakeDictionaryRemoteDataSource(emptyMap(), mapOf(
+            url to dictionaryIndexJson(installed.copy(downloadUrl = zip)).encodeToByteArray(),
+            zip to dictionaryArchive(installed),
+        ))
+        val repository = DictionaryRepository(storage, DictionaryImportDataSource(bridge),
+            DictionaryLookupQueryService(bridge), remote)
+        assertEquals(3, repository.importDictionaryFromUrl(zip))
+        val stages = mutableListOf<DictionaryUpdateStage>()
+        var changes = 0
+        assertEquals(3, repository.importDictionaryFromUrl(url, lowRamImport = true,
+            onDictionariesChanged = { changes++ }, onProgress = { stages += it.stage }))
+        assertEquals(1, changes)
+        assertEquals(listOf(DictionaryUpdateStage.Fetching, DictionaryUpdateStage.Downloading,
+            DictionaryUpdateStage.Importing), stages)
+        assertEquals(listOf(zip, url, zip), remote.downloadedUrls)
+        assertEquals(listOf(false, true), bridge.lowRamModes)
+        for (type in listOf(DictionaryType.Term, DictionaryType.Frequency, DictionaryType.Pitch)) {
+            assertEquals(installed.copy(indexUrl = url, downloadUrl = zip, isUpdatable = true),
+                repository.loadDictionaries(type).single().index)
+        }
+    }
+
+    @Test
     fun manualImportUsesNativeResultCountsToCommitEachDictionaryType() {
         val filesDir = temporaryFolder.newFolder("detected-import-files")
         val storage = DictionaryStorageDataSource(filesDir, ProfileRepository(filesDir))

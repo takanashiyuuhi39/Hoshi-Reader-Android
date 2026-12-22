@@ -59,6 +59,22 @@ class CounterReadingNormalizerTest {
         assertEquals(listOf(RubySpan(1, 2, "じ")), tokenizer.readings("4時"))
     }
 
+    @Test fun onlyContiguousPronounsSwitchWithTheirImmediateContext() {
+        val what = FuriganaToken("何", "ナン", "代名詞", "*", 0)
+        fun first(next: FuriganaToken) = CounterReadingNormalizer.normalize(listOf(what, next)).first().reading
+        val verb = FuriganaToken("食べる", "タベル", "動詞", "*", 1)
+        assertEquals("なん", first(verb))
+        assertEquals("なに", first(verb.copy(start = 2)))
+        assertEquals("なに", first(verb.copy(surface = "に", reading = "ニ")))
+        assertEquals("なん", first(verb.copy(surface = "なら", reading = null)))
+        for (surface in listOf("何気ない", "何卒", "幾何", "何事", "何者", "明日香")) {
+            val compound = what.copy(surface = surface)
+            assertEquals(compound, CounterReadingNormalizer.normalize(listOf(compound)).single())
+        }
+        val name = what.copy(surface = "明日", pos = "名詞", detail = "固有名詞,人名", reading = "アス")
+        assertEquals(name, CounterReadingNormalizer.normalize(listOf(name)).single())
+    }
+
     @Test fun actualIpadic() = verifyTokenizer(KuromojiTokenizer())
 
     companion object {
@@ -72,7 +88,19 @@ class CounterReadingNormalizerTest {
         )
 
         internal fun verifyTokenizer(tokenizer: JapaneseFuriganaTokenizer) {
+            for (text in listOf("何をしていた", "何か言わなくては", "何も言わず", "何が", "何に", "何？",
+                "何する", "何へ", "何や", "何ほど", "何だけ", "何", "何 だ", "何、と")) {
+                assertEquals(text, RubySpan(0, 1, "なに"), tokenizer.readings(text).first())
+            }
             for ((text, expected) in mapOf(
+                "明日" to "あした", "明日は" to "あしたは", "明日から" to "あしたから",
+                "明後日" to "あさって", "明日香" to "あすか", "何時も" to "いつも",
+                "何だ" to "なんだ", "何で" to "なんで", "何の" to "なんの", "何と" to "なんと",
+                "何なら" to "なんなら", "何て" to "なんて", "何でも" to "なんでも", "何だろう" to "なんだろう",
+                "何という" to "なんという", "何人" to "なんにん", "何日" to "なんにち", "何時" to "なんじ",
+                "何月" to "なんがつ", "何歳" to "なんさい", "何才" to "なんさい", "何事" to "なにごと",
+                "何者" to "なにもの", "十四日" to "じゅうよっか", "二十四日" to "にじゅうよっか",
+                "何年" to "なんねん", "何円" to "なんえん", "何枚" to "なんまい", "何度" to "なんど",
                 "一月" to "いちがつ", "四月" to "しがつ", "七月" to "しちがつ", "九月" to "くがつ",
                 "十一月" to "じゅういちがつ", "十二月" to "じゅうにがつ", "五月一日" to "ごがつついたち",
                 "四時" to "よじ", "七時" to "しちじ", "九時" to "くじ", "十四時" to "じゅうよじ",

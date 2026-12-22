@@ -1363,7 +1363,11 @@ and copying an asset snapshot creates independent template caches.
   imports invalidate readiness and notify the mutation coordinator, including after
   a later import step or configuration write fails. Manual directory commits share
   the repository's lock with lookup rebuilds and media reads, which reopen the
-  installed media path. Rebuild failures leave readiness
+  installed media path. URL imports use the same exclusive manual import flow.
+  The remote source validates HTTP(S) at every hop, probes the buffered stream
+  for ZIP bytes, and resolves relative downloads against the final index URL.
+  Index-based imports merge update links into staged metadata before publication.
+  Rebuild failures leave readiness
   invalid so the next query retries; unchanged queries reuse the existing session.
   `DictionaryLookupQueryService` caches dictionary styles with the committed session
   under the same query lock. Failed rebuilds preserve the previous session and styles.

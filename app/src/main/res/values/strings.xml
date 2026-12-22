@@ -253,6 +253,9 @@
     <string name="dictionary_downloading_named_format">Downloading %1$s</string>
     <string name="dictionary_importing_named_format">Importing %1$s</string>
     <string name="dictionary_importing_default">Importing dictionary</string>
+    <string name="dictionary_import_url">Import from URL</string>
+    <string name="dictionary_url_label">Yomitan index or ZIP URL</string>
+    <string name="dictionary_url_invalid">Enter a valid HTTP or HTTPS URL.</string>
     <string name="dictionary_download_recommended">Download Recommended Dictionaries</string>
     <string name="dictionary_download_stroke_order_font">Download Stroke Order Font</string>
     <string name="dictionary_stroke_order_font_dialog_title">Download Font</string>

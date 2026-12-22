@@ -243,6 +243,9 @@
     <string name="dictionary_downloading_named_format">正在下载 %1$s</string>
     <string name="dictionary_importing_named_format">正在导入 %1$s</string>
     <string name="dictionary_importing_default">正在导入辞典</string>
+    <string name="dictionary_import_url">从链接导入</string>
+    <string name="dictionary_url_label">Yomitan 索引或 ZIP 链接</string>
+    <string name="dictionary_url_invalid">请输入有效的 HTTP 或 HTTPS 链接。</string>
     <string name="dictionary_download_recommended">下载推荐辞典</string>
     <string name="dictionary_download_stroke_order_font">下载笔顺字体</string>
     <string name="dictionary_stroke_order_font_dialog_title">下载字体</string>

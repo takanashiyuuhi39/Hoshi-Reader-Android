@@ -41,6 +41,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import moe.antimony.hoshi.dictionary.dictionaryHttpUri
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -234,6 +236,7 @@ private fun DictionaryPage(
 
     val context = LocalContext.current
     var showUpdateConfirmation by remember { mutableStateOf(false) }
+    var showUrlImport by remember { mutableStateOf(false) }
     var showDownloadConfirmation by remember { mutableStateOf(false) }
     var showStrokeOrderFontConfirmation by remember { mutableStateOf(false) }
     val recommendedDictionaries = remember(profileState.effectiveContentLanguageProfile.dictionaryLanguageId) {
@@ -266,6 +269,7 @@ private fun DictionaryPage(
         onOpen = onOpen,
         onRetry = dictionaryViewModel::retrySettings,
         onImport = { importer.launch(ImportFileType.DictionaryArchive.mimeTypes) },
+        onImportUrl = { showUrlImport = true },
         onDownload = { showDownloadConfirmation = true },
         onDownloadFont = { showStrokeOrderFontConfirmation = true },
         onUpdate = { showUpdateConfirmation = true },
@@ -314,6 +318,40 @@ private fun DictionaryPage(
                 TextButton(onClick = { showUpdateConfirmation = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
+            },
+        )
+    }
+    if (showUrlImport) {
+        var value by remember { mutableStateOf("") }
+        var invalid by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showUrlImport = false },
+            title = { Text(stringResource(R.string.dictionary_import_url)) },
+            text = {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it; invalid = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.dictionary_url_label)) },
+                    isError = invalid,
+                    supportingText = { if (invalid) Text(stringResource(R.string.dictionary_url_invalid)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isMutationInProgress && !uiState.isImporting,
+                    onClick = {
+                        invalid = dictionaryHttpUri(value) == null
+                        if (!invalid) {
+                            showUrlImport = false
+                            dictionaryViewModel.importDictionaryFromUrl(value)
+                        }
+                    },
+                ) { Text(stringResource(R.string.action_import)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUrlImport = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -394,6 +432,7 @@ internal fun DictionaryLibraryContent(
     onOpen: (DictionaryDestination) -> Unit,
     onRetry: () -> Unit,
     onImport: () -> Unit,
+    onImportUrl: () -> Unit = {},
     onDownload: () -> Unit,
     onDownloadFont: () -> Unit,
     onUpdate: () -> Unit,
@@ -471,6 +510,11 @@ internal fun DictionaryLibraryContent(
                         verticalArrangement = Arrangement.spacedBy(SettingsGroupSpacing),
                     ) {
                         SettingsSection(footer = stringResource(R.string.dictionary_supported_archive_types)) {
+                            SettingsActionRow(
+                                label = stringResource(R.string.dictionary_import_url),
+                                enabled = !isBusy,
+                                onClick = onImportUrl,
+                            )
                             SettingsActionRow(
                                 label = stringResource(R.string.dictionary_download_recommended),
                                 enabled = !isBusy,

@@ -526,6 +526,18 @@ class DictionaryViewModelTest {
     }
 
     @Test
+    fun urlImportTrimsClipboardWhitespaceAndUsesRepository() {
+        val repository = FakeDictionaryRepository()
+        val viewModel = DictionaryViewModel(
+            repository = repository,
+            coroutineScope = testScope,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+        viewModel.importDictionaryFromUrl("  https://example.org/archive  ")
+        assertEquals(listOf("https://example.org/archive"), repository.importedUrls)
+    }
+
+    @Test
     fun importRecommendedDictionariesPassesSelectedItemsAndPublishesProgress() {
         val first = RecommendedDictionary(
             id = "jmdict",
@@ -999,6 +1011,12 @@ private class FakeDictionaryRepository(
             publishCompletedChange()
         }
         return DictionaryImportBatchResult(imported = imported, failed = failed)
+    }
+
+    val importedUrls = mutableListOf<String>()
+
+    override suspend fun importDictionaryFromUrl(url: String, onProgress: (DictionaryUpdateProgress) -> Unit) {
+        importedUrls += url
     }
 
     override suspend fun importRecommendedDictionaries(

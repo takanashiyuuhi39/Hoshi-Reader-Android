@@ -49,6 +49,7 @@ internal interface DictionaryViewModelRepository {
         items: List<DictionaryImportItem>,
         onProgress: (DictionaryImportItem) -> Unit,
     ): DictionaryImportBatchResult
+    suspend fun importDictionaryFromUrl(url: String, onProgress: (DictionaryUpdateProgress) -> Unit)
     suspend fun importRecommendedDictionaries(
         dictionaries: List<RecommendedDictionary>,
         onProgress: (DictionaryUpdateProgress) -> Unit,
@@ -111,6 +112,20 @@ internal class AndroidDictionaryViewModelRepository @Inject constructor(
                 )
             }
         } ?: DictionaryImportBatchResult(imported = emptyList(), failed = emptyList())
+
+    override suspend fun importDictionaryFromUrl(url: String, onProgress: (DictionaryUpdateProgress) -> Unit) {
+        mutationCoordinator.runExclusive(DictionaryMutationOperation.Import) {
+            dictionaryRepository.importDictionaryFromUrl(
+                url = url,
+                lowRamImport = settingsRepository.settings.first().lowRamDictionaryImport,
+                onDictionariesChanged = { markDictionariesChanged() },
+                onProgress = { progress ->
+                    report(progress)
+                    onProgress(progress)
+                },
+            )
+        }
+    }
 
     override suspend fun importRecommendedDictionaries(
         dictionaries: List<RecommendedDictionary>,
@@ -336,6 +351,13 @@ internal class DictionaryViewModel : ViewModel {
     fun updateDictionaries() {
         updateDictionaries { onProgress ->
             repository.updateDictionaries(onProgress)
+        }
+    }
+
+    fun importDictionaryFromUrl(url: String) {
+        if (_uiState.value.isImporting || _uiState.value.isMutationInProgress) return
+        importRecommendedDictionaries { progress ->
+            repository.importDictionaryFromUrl(url.trim(), progress)
         }
     }
 

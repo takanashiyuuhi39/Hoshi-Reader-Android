@@ -7,8 +7,9 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ### Added
 
-- In **Appearance → Text**, generate furigana for Japanese text, including months, times, ages and kanji numbers such as 五千円, in paginated, paragraph and continuous reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
+- In **Appearance → Text**, generate furigana for Japanese text, including contextual readings of 何, conversational readings of 明日 and 明後日, dates, times, ages and kanji numbers such as 五千円, in paginated, paragraph and continuous reading with Kuromoji or an optional Sudachi dictionary, and choose whether to distinguish generated readings from the book’s own by color.
 - Choose **Correct furigana** from the lookup popup or selection menu to change or suppress readings for one occurrence, one book or all books, then search, edit or back up corrections in **Appearance → Text**.
+- In the dictionary library, paste a Yomitan index or ZIP link to download a dictionary and automatically detect its types.
 - Japanese profiles can download Japanese–Chinese and Japanese–Japanese Wiktionary, Jitendex 中文版, 日本語文型辞典, PixivLight and KANJIDIC English from the dictionary list.
 
 ### Changed

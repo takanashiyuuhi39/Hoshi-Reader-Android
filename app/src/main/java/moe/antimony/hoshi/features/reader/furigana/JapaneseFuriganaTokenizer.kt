@@ -16,12 +16,6 @@ internal fun interface JapaneseFuriganaTokenizer {
     fun readings(text: String): List<RubySpan> =
         CounterReadingNormalizer.normalize(tokenize(text)).flatMap { token ->
             if (!text.startsWith(token.surface, token.start)) emptyList()
-            else {
-                // UniDic tags pronouns directly. IPADIC uses 名詞 / 代名詞.
-                val pronoun = token.pos == "代名詞" ||
-                    (token.pos == "名詞" && token.detail.substringBefore(',') == "代名詞")
-                val reading = if (token.surface == "私" && pronoun) "わたし" else token.reading
-                splitOkurigana(token.surface, reading, token.start)
-            }
+            else splitOkurigana(token.surface, token.reading, token.start)
         }
 }

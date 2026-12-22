@@ -31,7 +31,15 @@ internal object CounterReadingNormalizer {
         put("一人", "ひとり")
         put("二人", "ふたり")
         put("四人", "よにん")
+        put("十四日", "じゅうよっか")
         put("二十日", "はつか")
+        put("二十四日", "にじゅうよっか")
+        put("何日", "なんにち")
+        put("何人", "なんにん")
+        put("何時", "なんじ")
+        put("何月", "なんがつ")
+        put("何歳", "なんさい")
+        put("何才", "なんさい")
         for (i in days.indices) {
             put("二三四五六七八九十"[i] + "日", days[i])
             put(digits[i] + "つ", things[i])
@@ -54,6 +62,28 @@ internal object CounterReadingNormalizer {
     private fun FuriganaToken.counter() = pos == "接尾辞" || pos == "助数詞" ||
         pos == "名詞" && (detail.startsWith("接尾") || "助数詞" in detail)
 
+    private fun FuriganaToken.pronoun() = pos == "代名詞" || pos == "名詞" && detail.substringBefore(',') == "代名詞"
+
+    private fun conversationalReading(token: FuriganaToken, following: FuriganaToken?): String? {
+        if (token.pos == "名詞" && !token.detail.startsWith("固有名詞")) {
+            if (token.surface == "明日" && token.reading?.hiragana() == "あす") return "あした"
+            if (token.surface == "明後日" && token.reading?.hiragana() == "みょうごにち") return "あさって"
+        }
+        if (!token.pronoun()) return null
+        if (token.surface == "私") return "わたし"
+        if (token.surface != "何") return null
+        val next = following?.takeIf { it.start == token.end } ?: return "なに"
+        val kana = next.surface.hiragana()
+        val sound = next.reading?.hiragana().orEmpty()
+        fun String.startsWithTD() = isNotEmpty() && first() in "たちつてとだぢづでど"
+        return when {
+            kana == "だけ" -> "なに"
+            next.counter() || kana == "の" || kana == "なら" -> "なん"
+            kana.startsWithTD() || sound.startsWithTD() -> "なん"
+            else -> "なに"
+        }
+    }
+
     private fun afterMonth(tokens: List<FuriganaToken>, index: Int): Boolean {
         val previous = tokens.getOrNull(index - 1) ?: return false
         if (previous.end != tokens[index].start) return false
@@ -73,10 +103,18 @@ internal object CounterReadingNormalizer {
     fun normalize(tokens: List<FuriganaToken>): List<FuriganaToken> = buildList<FuriganaToken> {
         var i = 0
         while (i < tokens.size) {
-            val first = tokens[i]
+            val token = tokens[i]
+            val following = tokens.getOrNull(i + 1)
+            val first = conversationalReading(token, following)?.let { token.copy(reading = it) } ?: token
             var next = i + 1
             var surface = first.surface
-            if (first.number()) {
+            // IPADIC can label 月 as an ordinary noun in 何月.
+            if (first.surface == "何" && (first.number() || first.pronoun()) &&
+                following != null && following.start == first.end && "何" + following.surface in special
+            ) {
+                surface += following.surface
+                next++
+            } else if (first.number()) {
                 while (next < tokens.size && tokens[next].start == tokens[next - 1].end && tokens[next].number()) next++
                 val suffix = tokens.getOrNull(next)
                 if (suffix != null && suffix.start == tokens[next - 1].end &&
@@ -108,6 +146,8 @@ internal object CounterReadingNormalizer {
                 surface == "一日" -> first.reading?.takeIf {
                     first.surface == surface && it.isNotBlank() && it != "*"
                 } ?: "いちにち"
+                // Small splits the adverb 何時も into 何時 + も.
+                surface == "何時" && following?.surface == "も" && following.start == first.end -> null
                 surface in special -> special[surface]
                 next > i + 1 -> regular(surface)
                 // Core can return a single lexical token even for 一回, 何本 or 三軒.
@@ -116,7 +156,10 @@ internal object CounterReadingNormalizer {
                 else -> null
             }
             if (reading != null) add(first.copy(surface = surface, reading = reading))
-            else for (index in i until next) add(tokens[index].withNumberReading())
+            else {
+                add(first.withNumberReading())
+                for (index in i + 1 until next) add(tokens[index].withNumberReading())
+            }
             i = next
         }
     }

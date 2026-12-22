@@ -91,6 +91,28 @@ internal class DictionaryRepository @Inject constructor(
         )
     }
 
+    fun importDictionaryFromUrl(
+        url: String,
+        lowRamImport: Boolean = false,
+        onDictionariesChanged: () -> Unit = {},
+        onProgress: (DictionaryUpdateProgress) -> Unit = {},
+    ): Int = importManualDictionary(onDictionariesChanged) { publish ->
+        remoteDataSource.withDictionaryArchive(url.trim(), onProgress) { input, index ->
+            importDataSource.importDictionaryByDetectedTypes(
+                input = input,
+                importRootDirectory = storage.importRootDirectory(),
+                lowRamImport = lowRamImport,
+                resolveTarget = storage::manualImportTarget,
+                publish = publish,
+                remoteIndex = index,
+                onDownloaded = {
+                    val title = index?.title ?: requireNotNull(dictionaryHttpUri(url)).host
+                    onProgress(DictionaryUpdateProgress(DictionaryUpdateStage.Importing, title))
+                },
+            )
+        }
+    }
+
     private fun importManualDictionary(
         onDictionariesChanged: () -> Unit,
         performImport: (publish: (commit: () -> Boolean) -> Unit) -> Unit,
@@ -173,6 +195,7 @@ internal class DictionaryRepository @Inject constructor(
                     importDataSource.importDictionaryWithResult(
                         input = input,
                         typeDirectory = storage.typeDirectory(candidate.type),
+                        remoteIndex = remoteIndex,
                         lowRamImport = lowRamImport,
                     )
                 }

@@ -28,6 +28,18 @@ class DictionaryImportDataSourceTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun linkedIndexEnrichesStagedArchiveWithoutReplacingItsRevision() {
+        val destination = temporaryFolder.newFolder("Term")
+        val source = DictionaryImportDataSource(StagingDictionaryBridge("Sample"))
+        val index = DictionaryIndex("Sample", revision = "remote", indexUrl = "https://example.org/index.json",
+            downloadUrl = "https://example.org/download")
+        val result = source.importDictionaryWithResult(dictionaryArchive("Sample").inputStream(),
+            destination, remoteIndex = index).single()
+        assertEquals(index.copy(isUpdatable = true, revision = "rev"), result.index)
+        assertTrue(destination.resolve("Sample/index.json").readText().contains(index.indexUrl))
+    }
+
+    @Test
     fun importWritesToStagingThenCommitsImportedDictionaryToTypeDirectory() {
         val typeDirectory = temporaryFolder.newFolder("Term")
         val bridge = StagingDictionaryBridge("JMdict")
