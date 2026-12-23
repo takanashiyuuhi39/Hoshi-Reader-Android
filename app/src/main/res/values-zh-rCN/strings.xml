@@ -419,7 +419,9 @@
     <string name="reader_appearance_color_green" comment="RGB color editor channel label; distinct from interface accent preset names.">绿色</string>
     <string name="reader_appearance_color_blue" comment="RGB color editor channel label; distinct from interface accent preset names.">蓝色</string>
     <string name="reader_book_appearance_only">仅作用于本书</string>
-    <string name="reader_book_appearance_count">当前书籍有 %1$d 项独立外观设置</string>
+    <plurals name="reader_book_appearance_count">
+        <item quantity="other">当前书籍有 %1$d 项独立外观设置</item>
+    </plurals>
     <string name="reader_book_appearance_global">正在修改全局默认设置</string>
     <string name="reader_book_appearance_native">跟随书籍默认（%1$s）</string>
     <string name="reader_book_appearance_reset">恢复跟随默认</string>

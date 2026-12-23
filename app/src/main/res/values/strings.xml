@@ -431,7 +431,10 @@
     <string name="reader_appearance_color_green" comment="RGB color editor channel label; distinct from interface accent preset names.">Green</string>
     <string name="reader_appearance_color_blue" comment="RGB color editor channel label; distinct from interface accent preset names.">Blue</string>
     <string name="reader_book_appearance_only">Only this book</string>
-    <string name="reader_book_appearance_count">This book has %1$d appearance overrides</string>
+    <plurals name="reader_book_appearance_count">
+        <item quantity="one">This book has %1$d appearance override</item>
+        <item quantity="other">This book has %1$d appearance overrides</item>
+    </plurals>
     <string name="reader_book_appearance_global">Editing global defaults</string>
     <string name="reader_book_appearance_native">Book default (%1$s)</string>
     <string name="reader_book_appearance_reset">Reset to defaults</string>

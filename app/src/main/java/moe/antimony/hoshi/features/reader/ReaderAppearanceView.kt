@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -156,7 +157,7 @@ internal fun ReaderAppearanceSheet(
             val hint = when {
                 state.loadFailed -> stringResource(R.string.reader_book_appearance_load_error)
                 state.saveFailed -> stringResource(R.string.reader_book_appearance_save_error)
-                !bookOnly && count > 0 -> stringResource(R.string.reader_book_appearance_count, count)
+                !bookOnly && count > 0 -> pluralStringResource(R.plurals.reader_book_appearance_count, count, count)
                 !bookOnly -> stringResource(R.string.reader_book_appearance_global)
                 style.verticalWriting == null && nativeVertical != null -> stringResource(
                     R.string.reader_book_appearance_native,
