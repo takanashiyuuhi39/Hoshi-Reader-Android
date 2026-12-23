@@ -5,9 +5,11 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+## [v1.6.0-furigana.2] - 2026-12-23
+
 ### Added
 
-- In the reader’s **Appearance** panel, change only this book’s layout, theme or other preferences, or reset them to follow the EPUB’s writing direction and your global defaults.
+- In **Appearance**, edits apply only to the current book by default. Unchanged settings follow your global preferences, with the EPUB’s own writing direction taking precedence unless you choose one for the book.
 
 ### Fixed
 
