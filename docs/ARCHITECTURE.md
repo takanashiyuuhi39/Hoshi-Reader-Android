@@ -419,6 +419,10 @@ Validation guidance and failure injection methods are in
 - `EpubBookParser` reads spine progression alongside guide references.
   `EpubWritingDirection` checks bounded heads of representative linear chapters
   and local manifest styles for root writing modes, including cached opens.
+  Direction is optional. Keep its failure boundary outside the probe class so
+  initialization failures cannot prevent import or reading. On a native unclosed
+  entity error only, retry rbook once against temporary container, package and
+  navigation XML. Chapter and resource paths always use the original extraction.
 - `EpubBookParser` resolves unsupported spine items through cycle-checked manifest
   fallbacks to HTML. Chapter resources, reader facts and media use the resolved
   href; the original href remains a navigation alias. Rebuilt reader facts restore

@@ -208,6 +208,32 @@ class EpubBookParserTest {
     }
 
     @Test
+    fun nativeReaderRejectsDanglingAmpersandsBeforeDirectionProbeAndRecoveryRetainsToc() {
+        for (epub3 in listOf(true, false)) {
+            val root = tempFolder.newFolder()
+            val toc = if (epub3) {
+                writeNestedEpub3NavigationFixture(root)
+                root.resolve("OEBPS/Text/navigation-documents.xhtml")
+            } else {
+                writeNestedEpub2NcxFixture(root)
+                root.resolve("OEBPS/Misc/toc.ncx")
+            }
+            val label = if (epub3) "Prologue" else "Part One"
+            val original = toc.readText().replace(label, "Alice & Bob")
+            toc.writeText(original)
+            val error = assertThrows(uniffi.hoshiepub.EpubException.Parse::class.java) {
+                uniffi.hoshiepub.parseExtractedEpub(root.absolutePath).use { }
+            }
+            assertTrue(error.message.orEmpty().contains("entity or character reference not closed"))
+            val book = parser().parseExtracted(root)
+            assertEquals("Alice & Bob", book.toc.first().label)
+            assertTrue(book.chapters.first().href.startsWith("OEBPS/Text/"))
+            assertEquals(original, toc.readText())
+            assertTrue(tempFolder.root.resolve("parser-cache").listFiles().orEmpty().none { it.name.startsWith("epub-xml-") })
+        }
+    }
+
+    @Test
     fun resolvesEpub3TocHrefsRelativeToNestedNavigationDocument() {
         val root = tempFolder.newFolder("nested-epub3-navigation")
         writeNestedEpub3NavigationFixture(root)

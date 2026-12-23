@@ -39,6 +39,18 @@ class EpubWritingDirectionTest {
         assertEquals(true, nativeWritingDirection("ltr", listOf(source)) { _, _ -> null })
     }
 
+    @Test fun layoutProbeFailuresCannotBlockOpeningOrImport() {
+        assertNull(optionalEpubDirection { throw ExceptionInInitializerError("bad platform regex") })
+        assertNull(optionalEpubDirection { throw NoClassDefFoundError("failed initializer") })
+        assertNull(optionalEpubDirection { throw IllegalArgumentException("invalid CSS") })
+        assertNull(optionalEpubDirection {
+            nativeWritingDirection(null, listOf(chapter)) { _, _ -> throw java.io.IOException("bad XHTML") }
+        })
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            optionalEpubDirection { throw java.util.concurrent.CancellationException() }
+        }
+    }
+
     @Test fun packageSpinePreservesTheUnspecifiedCase() {
         val meta = folder.newFolder("META-INF")
         File(meta, "container.xml").writeText("""<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>""")

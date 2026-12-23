@@ -2,6 +2,7 @@ package moe.antimony.hoshi.epub
 
 import uniffi.hoshiepub.EpubBook as NativeEpubBook
 import uniffi.hoshiepub.TocNode as NativeTocNode
+import uniffi.hoshiepub.EpubException
 import uniffi.hoshiepub.ManifestItem
 import uniffi.hoshiepub.parseExtractedEpub
 import java.io.File
@@ -164,15 +165,30 @@ class EpubBookParser internal constructor(
     internal fun parseExtracted(root: File, fallbackTitle: String? = null, cachedBookInfo: BookInfo? = null): EpubBook {
         require(root.isDirectory) { "Extracted EPUB directory does not exist: ${root.absolutePath}" }
 
-        val nativeBook = parseExtractedEpub(root.absolutePath)
-        return try {
-            nativeBook.toReaderBook(root, fallbackTitle, cachedBookInfo)
-        } finally {
-            nativeBook.destroy()
+        val nativeBook = try {
+            parseExtractedEpub(root.absolutePath)
+        } catch (failure: EpubException.Parse) {
+            // quick-xml rejects a dangling ampersand before any reader layout code runs.
+            if (!failure.message.orEmpty().contains("entity or character reference not closed")) throw failure
+            val scratch = Files.createTempDirectory(Files.createDirectories(cacheDir.toPath()), "epub-xml-").toFile()
+            try {
+                stageEpubMetadata(root, scratch)
+                return parseExtractedEpub(scratch.absolutePath).use {
+                    it.toReaderBook(root, scratch, fallbackTitle, cachedBookInfo)
+                }
+            } finally {
+                scratch.deleteRecursively()
+            }
         }
+        return nativeBook.use { it.toReaderBook(root, root, fallbackTitle, cachedBookInfo) }
     }
 
-    private fun NativeEpubBook.toReaderBook(root: File, fallbackTitle: String?, cachedBookInfo: BookInfo?): EpubBook {
+    private fun NativeEpubBook.toReaderBook(
+        root: File,
+        metadataRoot: File,
+        fallbackTitle: String?,
+        cachedBookInfo: BookInfo?,
+    ): EpubBook {
         val manifest = manifest().associateBy { it.id }
         val coverCandidates = coverHrefs().distinct().ifEmpty {
             listOfNotNull(manifest.values.firstOrNull { item ->
@@ -180,8 +196,8 @@ class EpubBookParser internal constructor(
             }?.href)
         }
         val contentDirectory = File(contentDir())
-        val contentDirectoryPrefix = contentDirectory.relativeDirectoryHref(root)
-        val (guideTocHrefs, progression) = root.readPackageHints()
+        val contentDirectoryPrefix = contentDirectory.relativeDirectoryHref(metadataRoot)
+        val (guideTocHrefs, progression) = metadataRoot.readPackageHints()
         val chapterShells = spine().mapIndexedNotNull { index, spineItem ->
             val originalItem = manifest[spineItem.idref] ?: return@mapIndexedNotNull null
             val manifestItem = originalItem.readerFallback(manifest) ?: return@mapIndexedNotNull null
@@ -222,13 +238,16 @@ class EpubBookParser internal constructor(
         }.toMap()
 
         val info = reusableBookInfo ?: buildBookInfo(chapters, tocItems, root)
-        val prose = chapters.filter { it.linear && !it.isGuideToc && it.mediaType.isHtmlMediaType() }
-        val representative = prose.maxByOrNull { info.chapterInfo[it.href]?.chapterCount ?: 0 }
-        val direction = nativeWritingDirection(progression, (listOfNotNull(representative) + prose.take(2)).distinctBy { it.href }) { href, limit ->
-            if (href !in resources) null else root.canonicalFile.safeChildFile(href)?.takeIf(File::isFile)?.reader()?.use {
-                val buffer = CharArray(limit)
-                val length = it.read(buffer)
-                if (length > 0) String(buffer, 0, length) else null
+        val direction = optionalEpubDirection {
+            val prose = chapters.filter { it.linear && !it.isGuideToc && it.mediaType.isHtmlMediaType() }
+            val representative = prose.maxByOrNull { info.chapterInfo[it.href]?.chapterCount ?: 0 }
+            val sample = (listOfNotNull(representative) + prose.take(2)).distinctBy { it.href }
+            nativeWritingDirection(progression, sample) { href, limit ->
+                if (href !in resources) null else root.canonicalFile.safeChildFile(href)?.takeIf(File::isFile)?.reader()?.use {
+                    val buffer = CharArray(limit)
+                    val length = it.read(buffer)
+                    if (length > 0) String(buffer, 0, length) else null
+                }
             }
         }
         return EpubBook(
@@ -299,7 +318,7 @@ internal fun resolveBookEpub(root: File, metadata: BookMetadata?): File? {
     return root.canonicalFile.safeChildFile(name)?.takeIf(File::isFile)
 }
 
-private fun File.safeChildFile(relativePath: String): File? {
+internal fun File.safeChildFile(relativePath: String): File? {
     val candidate = resolve(relativePath).canonicalFile
     return if (candidate.path == path || candidate.path.startsWith(path + File.separator)) {
         candidate
@@ -369,6 +388,20 @@ private fun String.resolveManifestHref(href: String): String {
         "$this/$normalizedHref"
     }
     return File(joined).normalize().invariantSeparatorsPath.normalizeResourceHref()
+}
+
+// Keep this boundary outside EpubWritingDirectionKt: even its class initializer
+// may fail before entering nativeWritingDirection on a different Android runtime.
+internal fun optionalEpubDirection(detect: () -> Boolean?): Boolean? = try {
+    detect()
+} catch (cancelled: java.util.concurrent.CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+} catch (_: LinkageError) {
+    null
+} catch (_: StackOverflowError) {
+    null
 }
 
 internal fun File.readPackageHints(): Pair<Set<String>, String?> =

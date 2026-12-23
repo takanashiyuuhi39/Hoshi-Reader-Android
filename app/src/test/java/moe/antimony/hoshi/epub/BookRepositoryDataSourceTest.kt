@@ -175,6 +175,41 @@ class BookRepositoryDataSourceTest {
     }
 
     @Test
+    fun importAndReopenPreservePublisherBytesWhenXmlContainsBareAmpersands() = runBlocking {
+        val files = Files.createTempDirectory("hoshi-entities").toFile().canonicalFile
+        try {
+            val parser = coverParser(files)
+            val imports = BookImportDataSource(files, BookFileDataSource(files), parser)
+            val chapter = """<html><head><style>p { content: 'A & B'; } body { broken</style></head>
+                <body>R&D &nbsp; &copy; A & B <p>未閉鎖</body></html>"""
+            for (title in listOf("Ordinary", "A & B")) {
+                val source = files.resolve("input.epub")
+                writeMinimalEpubArchive(source, title = title, firstChapterHtml = chapter)
+                val bytes = source.readBytes()
+                var imported = false
+                source.inputStream().use { input ->
+                    imports.importBook("input.epub", input) { _, _, book ->
+                        imported = true
+                        assertEquals(title, book.title)
+                        assertEquals(chapter, book.chapters.first().html)
+                    }
+                }.also { root ->
+                    assertTrue(imported)
+                    val epub = root.resolve("input.epub")
+                    assertTrue(bytes.contentEquals(epub.readBytes()))
+                    val opened = parser.parsePacked(epub)
+                    assertEquals(title, opened.title)
+                    assertEquals(chapter, opened.chapters.first().html)
+                    val cached = parser.parsePacked(epub, cachedBookInfo = opened.bookInfo)
+                    assertEquals(chapter, cached.readResource("OPS/text/chapter-1.xhtml")!!.decodeToString())
+                }
+            }
+        } finally {
+            files.deleteRecursively()
+        }
+    }
+
+    @Test
     fun importingPlaceholderKeepsSidecarsAndExistingLocalBookIsNotImportedAgain() = runBlocking {
         val filesDir = Files.createTempDirectory("hoshi-placeholder-import").toFile()
         val source = filesDir.resolve("source.epub")
