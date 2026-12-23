@@ -191,6 +191,13 @@ Names without an extension are searchable types, not necessarily filenames.
   share the selected TTS source and that language's per-source Voice settings.
   `ReaderSettingsRepository` combines profile appearance with global behavior
   and statistics from DataStore and the palette from `AppDisplaySettingsRepository`.
+  `BookAppearanceRepository` stores sparse per-book changes in
+  `filesDir/reader/book-appearance.json` with one atomic writer. Reader startup
+  waits for that snapshot. `resolveEffectiveReaderSettings` overlays it on the
+  current profile, using the EPUB direction before the profile direction.
+  The state holder, content, page measurements and cache keys share this result.
+  Appearance edits compare against the latest resolved values in book scope
+  and use the original profile transformations in global scope.
   Only appearance edits and profile migrations write the profile file. Loading an
   absent profile uses default appearance without creating a file. Resolve display
   settings before any migration can rewrite the profile's original colors.
@@ -409,6 +416,9 @@ Validation guidance and failure injection methods are in
   Imported covers come from the parsed EPUB. `resolveBookCover` validates the
   same `Books/` path for the library, Reader, statistics and sync, including the
   `statistics_archive/` prefix for archived entries.
+- `EpubBookParser` reads spine progression alongside guide references.
+  `EpubWritingDirection` checks bounded heads of representative linear chapters
+  and local manifest styles for root writing modes, including cached opens.
 - `EpubBookParser` resolves unsupported spine items through cycle-checked manifest
   fallbacks to HTML. Chapter resources, reader facts and media use the resolved
   href; the original href remains a navigation alias. Rebuilt reader facts restore

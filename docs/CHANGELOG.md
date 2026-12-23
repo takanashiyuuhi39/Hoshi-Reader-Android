@@ -5,6 +5,10 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+### Added
+
+- In the reader’s **Appearance** panel, change only this book’s layout, theme or other preferences, or reset them to follow the EPUB’s writing direction and your global defaults.
+
 ## [v1.6.0-furigana.1] - 2026-12-23
 
 ### Added

@@ -32,6 +32,7 @@ data class EpubBook(
     val bookInfo: BookInfo = buildBookInfo(chapters),
     val author: String? = null,
     internal val packedExtractionKey: String? = null,
+    val nativeVerticalWriting: Boolean? = null,
 ) {
     internal val imageReferenceCounts: Map<String, Int> by lazy { countImageReferences() }
     // Directory boundaries belong to this immutable book snapshot, not a page or timer tick.
@@ -180,7 +181,7 @@ class EpubBookParser internal constructor(
         }
         val contentDirectory = File(contentDir())
         val contentDirectoryPrefix = contentDirectory.relativeDirectoryHref(root)
-        val guideTocHrefs = root.readGuideTocHrefs()
+        val (guideTocHrefs, progression) = root.readPackageHints()
         val chapterShells = spine().mapIndexedNotNull { index, spineItem ->
             val originalItem = manifest[spineItem.idref] ?: return@mapIndexedNotNull null
             val manifestItem = originalItem.readerFallback(manifest) ?: return@mapIndexedNotNull null
@@ -220,6 +221,16 @@ class EpubBookParser internal constructor(
             href to EpubResource.file(manifestItem.mediaType, file)
         }.toMap()
 
+        val info = reusableBookInfo ?: buildBookInfo(chapters, tocItems, root)
+        val prose = chapters.filter { it.linear && !it.isGuideToc && it.mediaType.isHtmlMediaType() }
+        val representative = prose.maxByOrNull { info.chapterInfo[it.href]?.chapterCount ?: 0 }
+        val direction = nativeWritingDirection(progression, (listOfNotNull(representative) + prose.take(2)).distinctBy { it.href }) { href, limit ->
+            if (href !in resources) null else root.canonicalFile.safeChildFile(href)?.takeIf(File::isFile)?.reader()?.use {
+                val buffer = CharArray(limit)
+                val length = it.read(buffer)
+                if (length > 0) String(buffer, 0, length) else null
+            }
+        }
         return EpubBook(
             title = title()?.ifBlank { null } ?: fallbackTitle?.takeIf { it.isNotBlank() } ?: root.nameWithoutExtension,
             language = language()?.ifBlank { null },
@@ -228,7 +239,8 @@ class EpubBookParser internal constructor(
             chapters = chapters,
             resources = resources,
             rootDirectory = root,
-            bookInfo = reusableBookInfo ?: buildBookInfo(chapters, tocItems, root),
+            bookInfo = info,
+            nativeVerticalWriting = direction,
             author = trimmedAuthor(),
         )
     }
@@ -359,7 +371,7 @@ private fun String.resolveManifestHref(href: String): String {
     return File(joined).normalize().invariantSeparatorsPath.normalizeResourceHref()
 }
 
-private fun File.readGuideTocHrefs(): Set<String> =
+internal fun File.readPackageHints(): Pair<Set<String>, String?> =
     runCatching {
         val documentBuilder = DocumentBuilderFactory.newInstance()
             .apply {
@@ -377,10 +389,12 @@ private fun File.readGuideTocHrefs(): Set<String> =
                 rootfiles.item(index).attributes?.getNamedItem("full-path")?.nodeValue
             }
             .firstOrNull()
-            ?: return@runCatching emptySet()
-        val packageFile = resolve(packagePath)
+            ?: return@runCatching emptySet<String>() to null
+        val packageFile = canonicalFile.safeChildFile(packagePath) ?: return@runCatching emptySet<String>() to null
         val packageDir = packageFile.parentFile ?: this
         val packageDocument = documentBuilder.parseGuideXml(packageFile)
+        val progression = packageDocument.getElementsByTagNameNS("*", "spine").item(0)
+            ?.attributes?.getNamedItem("page-progression-direction")?.nodeValue
         val references = packageDocument.getElementsByTagNameNS("*", "reference")
         buildSet {
             for (index in 0 until references.length) {
@@ -389,10 +403,10 @@ private fun File.readGuideTocHrefs(): Set<String> =
                 if (!type.equals("toc", ignoreCase = true)) continue
                 val href = attributes.getNamedItem("href")?.nodeValue?.normalizeResourceHref() ?: continue
                 add(href)
-                packageDir.resolve(href).relativeHref(this@readGuideTocHrefs)?.let(::add)
+                packageDir.resolve(href).relativeHref(this@readPackageHints)?.let(::add)
             }
-        }
-    }.getOrDefault(emptySet())
+        } to progression
+    }.getOrDefault(emptySet<String>() to null)
 
 private fun DocumentBuilder.parseGuideXml(file: File): Document = file.inputStream().buffered().use { input ->
     // Leave BOMs and multibyte encodings to the XML parser.

@@ -718,6 +718,36 @@ class ReaderWebViewStateHolderTest {
     }
 
     @Test
+    fun bookThemeTemporarilyReplacesTheLiveGlobalPaletteWithoutChangingPagination() = runTest {
+        val global = ReaderSettings(displaySettings = moe.antimony.hoshi.features.display.AppDisplaySettings())
+        val dark = resolveEffectiveReaderSettings(global, null, BookAppearanceOverride(theme = ReaderTheme.Dark))
+        val holder = ReaderWebViewStateHolder(global, ReaderChapterPosition(0))
+        holder.markWebViewRestored()
+        val epoch = holder.webViewRestoreEpoch
+        holder.syncSettings(dark)
+        assertEquals(0xFF000000L, holder.effectiveSettings.backgroundColor(false))
+        holder.syncSettings(resolveEffectiveReaderSettings(global, null, BookAppearanceOverride()))
+        assertEquals(global, holder.effectiveSettings)
+        assertEquals(global.backgroundColor(false), holder.effectiveSettings.backgroundColor(false))
+        assertEquals(epoch, holder.webViewRestoreEpoch)
+    }
+
+    @Test
+    fun resettingBookAppearanceReloadsTheNativeLayoutAtTheSamePosition() = runTest {
+        val global = ReaderSettings(verticalWriting = false, fontSize = 23)
+        val local = resolveEffectiveReaderSettings(global, true, BookAppearanceOverride(verticalWriting = false, fontSize = 31))
+        val position = ReaderChapterPosition(1, 0.42)
+        val holder = ReaderWebViewStateHolder(local, position)
+        holder.markWebViewRestored()
+        val epoch = holder.webViewRestoreEpoch
+        val restored = resolveEffectiveReaderSettings(global, true, BookAppearanceOverride())
+        holder.syncSettings(restored)
+        assertTrue(holder.webViewRestoreEpoch > epoch)
+        assertEquals(position, holder.readerPosition.loadPosition)
+        assertEquals(global.copy(verticalWriting = true), holder.effectiveSettings)
+    }
+
+    @Test
     fun syncedLayoutSettingsReloadAtDisplayedPosition() = runTest {
         val holder = stateHolder(initialIndex = 1)
         holder.markWebViewRestored()

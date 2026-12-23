@@ -127,21 +127,84 @@ internal fun ReaderAppearanceSheet(
     onDismiss: () -> Unit,
     bookId: String? = null,
     viewModel: ReaderAppearanceViewModel = hiltViewModel(),
+    bookAppearance: BookAppearanceState? = null,
+    nativeVertical: Boolean? = null,
+    onBookChange: ((BookAppearanceOverride) -> BookAppearanceOverride) -> Unit = {},
+    onResetBook: () -> Unit = {},
+    onGlobalTheme: (() -> Unit)? = null,
 ) {
+    val scoped = bookId != null && bookAppearance != null
+    var bookOnly by remember(bookId) { mutableStateOf(scoped) }
+    val style = bookId?.let { bookAppearance?.books?.get(it) } ?: BookAppearanceOverride()
+    val editingSettings = if (bookOnly) resolveEffectiveReaderSettings(settings, nativeVertical, style) else settings
+    val edit: ((ReaderSettings) -> ReaderSettings) -> Unit = if (!bookOnly) onSettingsChange else { transform ->
+        onBookChange { latest ->
+            val before = resolveEffectiveReaderSettings(settings, nativeVertical, latest)
+            latest.edited(before, transform(before))
+        }
+    }
     ReaderBottomPanel(
         onDismiss = {
             viewModel.cancelDownload()
             onDismiss()
         },
     ) {
+        if (scoped) {
+            val state = requireNotNull(bookAppearance)
+            val fonts by viewModel.uiState.collectAsStateWithLifecycle()
+            val count = remember(style) { style.count }
+            val hint = when {
+                state.loadFailed -> stringResource(R.string.reader_book_appearance_load_error)
+                state.saveFailed -> stringResource(R.string.reader_book_appearance_save_error)
+                !bookOnly && count > 0 -> stringResource(R.string.reader_book_appearance_count, count)
+                !bookOnly -> stringResource(R.string.reader_book_appearance_global)
+                style.verticalWriting == null && nativeVertical != null -> stringResource(
+                    R.string.reader_book_appearance_native,
+                    stringResource(if (nativeVertical) R.string.reader_appearance_vertical else R.string.reader_appearance_horizontal),
+                )
+                else -> null
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsPageMargin),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    SettingsSwitchRow(
+                        label = stringResource(R.string.reader_book_appearance_only),
+                        checked = bookOnly,
+                        supportingText = hint,
+                        enabled = fonts.download == null && !fonts.isImporting,
+                        onCheckedChange = { bookOnly = it },
+                    )
+                }
+                if (count > 0) {
+                    TextButton(onClick = onResetBook, enabled = fonts.download == null && !fonts.isImporting) {
+                        Text(stringResource(R.string.reader_book_appearance_reset))
+                    }
+                }
+            }
+        }
+        if (bookOnly && bookAppearance?.loadFailed == true) return@ReaderBottomPanel
         SettingsContent(sasayakiSettings, Modifier.fillMaxWidth().weight(1f), onRetrySasayakiSettings) { confirmedSasayakiSettings ->
             ReaderAppearanceContent(
-                settings = settings,
+                settings = editingSettings,
                 bookId = bookId,
+                bookStyle = style.takeIf { bookOnly },
+                onBookTheme = { theme -> onBookChange { it.copy(theme = theme) } },
+                onGlobalTheme = onGlobalTheme.takeIf { scoped && !bookOnly },
                 progressDisplay = progressDisplay,
-                onSettingsChange = onSettingsChange,
-                sasayakiSettings = confirmedSasayakiSettings,
-                onSasayakiSettingsChange = onSasayakiSettingsChange,
+                onSettingsChange = edit,
+                sasayakiSettings = if (bookOnly) confirmedSasayakiSettings.copy(
+                    showReaderToggle = style.showReaderToggle ?: confirmedSasayakiSettings.showReaderToggle,
+                ) else confirmedSasayakiSettings,
+                onSasayakiSettingsChange = if (!bookOnly) onSasayakiSettingsChange else { transform ->
+                    onBookChange { latest ->
+                        val before = confirmedSasayakiSettings.copy(
+                            showReaderToggle = latest.showReaderToggle ?: confirmedSasayakiSettings.showReaderToggle,
+                        )
+                        latest.copy(showReaderToggle = transform(before).showReaderToggle)
+                    }
+                },
                 fontManager = fontManager,
                 viewModel = viewModel,
                 background = hoshiSurfaces.overlay,
@@ -152,10 +215,23 @@ internal fun ReaderAppearanceSheet(
 }
 
 @Composable
+private fun bookThemeLabel(theme: ReaderTheme?) = stringResource(
+    when (theme) {
+        ReaderTheme.Light -> R.string.reader_appearance_theme_light
+        ReaderTheme.Dark -> R.string.reader_appearance_theme_dark
+        ReaderTheme.Sepia -> R.string.reader_appearance_theme_sepia
+        else -> R.string.reader_book_appearance_inherit
+    },
+)
+
+@Composable
 private fun ReaderAppearanceContent(
     settings: ReaderSettings,
     modifier: Modifier = Modifier,
     bookId: String? = null,
+    bookStyle: BookAppearanceOverride? = null,
+    onBookTheme: (ReaderTheme?) -> Unit = {},
+    onGlobalTheme: (() -> Unit)? = null,
     progressDisplay: ReaderProgressDisplay = ReaderProgressDisplay.characters(),
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     sasayakiSettings: SasayakiSettings,
@@ -220,6 +296,21 @@ private fun ReaderAppearanceContent(
             when (activeTab) {
                 AppearanceTab.Text -> {
                     appearanceControls {
+                        if (bookStyle != null) {
+                            SettingsMenuRow(
+                                label = stringResource(R.string.reader_book_appearance_theme),
+                                value = bookThemeLabel(bookStyle.theme),
+                                options = listOf(null, ReaderTheme.Light, ReaderTheme.Dark, ReaderTheme.Sepia),
+                                isSelected = { it == bookStyle.theme },
+                                itemLabel = { bookThemeLabel(it) },
+                            ) { onBookTheme(it) }
+                        } else if (onGlobalTheme != null) {
+                            SettingsActionRow(
+                                label = stringResource(R.string.settings_display),
+                                enabled = fontUiState.download == null && !fontUiState.isImporting,
+                                onClick = onGlobalTheme,
+                            )
+                        }
                         AppearanceChoiceRow(
                             label = stringResource(R.string.reader_appearance_text_orientation),
                             options = listOf(

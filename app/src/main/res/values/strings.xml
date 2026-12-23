@@ -430,6 +430,15 @@
     <string name="reader_appearance_color_red" comment="RGB color editor channel label; distinct from interface accent preset names.">Red</string>
     <string name="reader_appearance_color_green" comment="RGB color editor channel label; distinct from interface accent preset names.">Green</string>
     <string name="reader_appearance_color_blue" comment="RGB color editor channel label; distinct from interface accent preset names.">Blue</string>
+    <string name="reader_book_appearance_only">Only this book</string>
+    <string name="reader_book_appearance_count">This book has %1$d appearance overrides</string>
+    <string name="reader_book_appearance_global">Editing global defaults</string>
+    <string name="reader_book_appearance_native">Book default (%1$s)</string>
+    <string name="reader_book_appearance_reset">Reset to defaults</string>
+    <string name="reader_book_appearance_theme">Book theme</string>
+    <string name="reader_book_appearance_inherit">Follow global theme</string>
+    <string name="reader_book_appearance_load_error">Could not read book settings. The original file has been preserved.</string>
+    <string name="reader_book_appearance_save_error">Book settings could not be saved. Try again.</string>
     <string name="reader_appearance_text_orientation">Text Orientation</string>
     <string name="reader_appearance_vertical">Vertical</string>
     <string name="reader_appearance_horizontal">Horizontal</string>

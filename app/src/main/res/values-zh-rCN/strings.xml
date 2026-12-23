@@ -418,6 +418,15 @@
     <string name="reader_appearance_color_red" comment="RGB color editor channel label; distinct from interface accent preset names.">红色</string>
     <string name="reader_appearance_color_green" comment="RGB color editor channel label; distinct from interface accent preset names.">绿色</string>
     <string name="reader_appearance_color_blue" comment="RGB color editor channel label; distinct from interface accent preset names.">蓝色</string>
+    <string name="reader_book_appearance_only">仅作用于本书</string>
+    <string name="reader_book_appearance_count">当前书籍有 %1$d 项独立外观设置</string>
+    <string name="reader_book_appearance_global">正在修改全局默认设置</string>
+    <string name="reader_book_appearance_native">跟随书籍默认（%1$s）</string>
+    <string name="reader_book_appearance_reset">恢复跟随默认</string>
+    <string name="reader_book_appearance_theme">本书主题</string>
+    <string name="reader_book_appearance_inherit">跟随全局主题</string>
+    <string name="reader_book_appearance_load_error">无法读取单书设置，已保留原文件。</string>
+    <string name="reader_book_appearance_save_error">单书设置保存失败，请重试。</string>
     <string name="reader_appearance_text_orientation">文字方向</string>
     <string name="reader_appearance_vertical">竖排</string>
     <string name="reader_appearance_horizontal">横排</string>

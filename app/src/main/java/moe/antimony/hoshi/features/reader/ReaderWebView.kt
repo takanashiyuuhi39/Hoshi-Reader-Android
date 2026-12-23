@@ -161,6 +161,16 @@ fun ReaderWebView(
     var webView by remember { mutableStateOf<WebView?>(null) }
     val context = LocalContext.current
     val appContainer = LocalHoshiUiDependencies.current
+    val appearanceRepository = appContainer.bookAppearance
+    val appearance = appearanceRepository.state.collectAsStateWithLifecycle().value
+    if (appearance == null) {
+        loadingPage(Color(readerSettings.backgroundColor(LocalSystemDarkTheme.current)), Modifier.fillMaxSize())
+        return
+    }
+    val bookStyle = appearance.books[bookId] ?: BookAppearanceOverride()
+    val resolvedSettings = remember(readerSettings, book.nativeVerticalWriting, bookStyle) {
+        resolveEffectiveReaderSettings(readerSettings, book.nativeVerticalWriting, bookStyle)
+    }
     val profileState by appContainer.profileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val fontManager = appContainer.readerFontManager
@@ -267,7 +277,7 @@ fun ReaderWebView(
     val pageMeasurementScheduler = remember(book) { ReaderPageMeasurementScheduler() }
     val stateHolder = remember(book) {
         ReaderWebViewStateHolder(
-            initialSettings = readerSettings,
+            initialSettings = resolvedSettings,
             initialPosition = ReaderChapterPosition(
                 index = clampedInitialIndex,
                 progress = initialProgress.coerceIn(0.0, 1.0),
@@ -283,7 +293,7 @@ fun ReaderWebView(
             ttsLookupPause.clear()
         }
     }
-    val autoEnabled = readerSettings.autoFuriganaEnabled &&
+    val autoEnabled = resolvedSettings.autoFuriganaEnabled &&
         contentLanguageProfile == ContentLanguageProfile.Japanese
     val correctionLabel = if (autoEnabled) stringResource(R.string.furigana_correct) else null
     var correction by remember(book) { mutableStateOf<Pair<String, FuriganaAnchor?>?>(null) }
@@ -291,11 +301,11 @@ fun ReaderWebView(
         remember(appContainer, bookId) { appContainer.furiganaOverrides.forBook(bookId) }
             .collectAsStateWithLifecycle(initialValue = null).value
     } else null
-    val sudachi = if (autoEnabled && !readerSettings.forceKuromoji) appContainer.sudachi else null
+    val sudachi = if (autoEnabled && !resolvedSettings.forceKuromoji) appContainer.sudachi else null
     val fingerprint = sudachi?.manager?.state?.collectAsStateWithLifecycle()?.value?.fingerprint
-    LaunchedEffect(stateHolder, readerSettings, stateHolder.showAppearance, fingerprint, matcher?.fingerprint) {
+    LaunchedEffect(stateHolder, resolvedSettings, stateHolder.showAppearance, fingerprint, matcher?.fingerprint) {
         stateHolder.syncSettings(
-            readerSettings.copy(sudachiFingerprint = fingerprint, overrideFingerprint = matcher?.fingerprint),
+            resolvedSettings.copy(sudachiFingerprint = fingerprint, overrideFingerprint = matcher?.fingerprint),
             matcher,
         )
     }
@@ -2176,8 +2186,11 @@ fun ReaderWebView(
         if (startPlayback) ttsViewModel.playback.startAt(position.index, offset)
         else ttsViewModel.playback.prepareAt(position.index, offset)
     }
+    val playbackAppearance = sasayakiSettings.copy(
+        showReaderToggle = bookStyle.showReaderToggle ?: sasayakiSettings.showReaderToggle,
+    )
     val topPlaybackControl = readerTopPlaybackControl(
-        settings = sasayakiSettings,
+        settings = playbackAppearance,
         tts = if (hasStartedTtsSession) {
             ReaderTopPlaybackControl(ttsState.playing || ttsLookupPause.pending) {
                 ttsViewModel.stopPreview()
@@ -2199,8 +2212,8 @@ fun ReaderWebView(
             }
         },
     )
-    val reserveSasayakiTopToggle = remember(bookRoot, sasayakiSettings) {
-        readerShouldReserveSasayakiTopToggle(bookRoot, sasayakiSettings)
+    val reserveSasayakiTopToggle = remember(bookRoot, playbackAppearance) {
+        readerShouldReserveSasayakiTopToggle(bookRoot, playbackAppearance)
     }
     val topProgressContentInset =
         if (readerTopSafeProgressText(chromeState, effectiveSettings, false, progressDisplay).isNotBlank()) {
@@ -2630,7 +2643,7 @@ fun ReaderWebView(
             scrubbing = scrubbing,
         )
         correction?.takeIf { autoEnabled }?.let { selected ->
-            FuriganaOverrideEditor(bookId, readerSettings.forceKuromoji, selected.first, anchor = selected.second) {
+            FuriganaOverrideEditor(bookId, resolvedSettings.forceKuromoji, selected.first, anchor = selected.second) {
                 correction = null
             }
         }
@@ -2638,6 +2651,14 @@ fun ReaderWebView(
             ReaderAppearanceSheet(
                 bookId = bookId,
                 settings = readerSettings,
+                bookAppearance = appearance,
+                nativeVertical = book.nativeVerticalWriting,
+                onBookChange = { change -> appearanceRepository.update(bookId, change) },
+                onResetBook = { appearanceRepository.clear(bookId) },
+                onGlobalTheme = {
+                    stateHolder.dismissAppearance()
+                    stateHolder.openDisplaySettingsFromMenu()
+                },
                 progressDisplay = progressDisplay,
                 onSettingsChange = onReaderSettingsChange,
                 sasayakiSettings = sasayakiSettingsState,

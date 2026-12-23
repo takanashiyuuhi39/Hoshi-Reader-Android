@@ -47,6 +47,21 @@ class ReaderPageCountRepositoryTest {
         }
     }
 
+    @Test fun bookAppearanceAndPublisherDirectionShareTheRenderedLayoutKey() {
+        val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
+        fun key(settings: ReaderSettings) = readerPageCountKey(
+            "content", settings.readerContentReloadKey(), IntSize(384, 801), 3f, font, "font-bytes",
+            ContentLanguageProfile.Japanese, "webview", "system",
+        )
+        val global = ReaderSettings(verticalWriting = false)
+        val native = resolveEffectiveReaderSettings(global, true, BookAppearanceOverride())
+        val horizontal = resolveEffectiveReaderSettings(global, true, BookAppearanceOverride(verticalWriting = false))
+        assertNotEquals(key(global), key(native))
+        assertEquals(key(global), key(horizontal))
+        assertNotEquals(key(native), key(resolveEffectiveReaderSettings(global, true, BookAppearanceOverride(fontSize = 42))))
+        assertNotEquals(key(native), key(resolveEffectiveReaderSettings(global, true, BookAppearanceOverride(autoFuriganaEnabled = true))))
+    }
+
     @Test fun dictionaryAndEngineSeparatePageCounts() {
         val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
         fun key(hash: String?, force: Boolean = false, rules: String? = null) = readerPageCountKey("content",
