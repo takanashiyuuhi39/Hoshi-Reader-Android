@@ -5,7 +5,8 @@ import java.io.IOException
 import org.jsoup.Jsoup
 
 private val comments = Regex("""(?s)/\*.*?\*/""")
-private val rules = Regex("""(?:^|(?<=[{}]))([^{}]+)\{([^{}]*)}""")
+// ICU rejects an unescaped closing brace even though the JVM accepts it.
+private val rules = Regex("""(?:^|(?<=[{}]))([^{}]+)\{([^{}]*)\}""")
 private val imports = Regex("""(?i)@import\s+(?:url\(\s*)?["']?([^'"\s);]+)""")
 private val writingMode = Regex(
     """(?i)(?:^|;)\s*(?:-webkit-|-epub-)?writing-mode\s*:\s*(vertical-rl|horizontal-tb)\s*(?:!important\s*)?(?=;|$)""",

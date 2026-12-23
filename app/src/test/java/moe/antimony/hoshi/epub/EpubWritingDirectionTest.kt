@@ -10,6 +10,35 @@ class EpubWritingDirectionTest {
     @get:Rule val folder = TemporaryFolder()
     private val chapter = EpubChapter("one", "Text/one.xhtml", "application/xhtml+xml", "")
 
+    @Test fun directionPatternsEscapeLiteralBracesOnAndroid() {
+        // Inspect the actual Kotlin patterns, including multiline literals. The JVM
+        // accepts a stray closing brace that fails during class initialization on ART.
+        val owner = Class.forName("moe.antimony.hoshi.epub.EpubWritingDirectionKt")
+        val patterns = owner.declaredFields.filter { it.type == Regex::class.java }
+        assertTrue(patterns.isNotEmpty())
+        for (field in patterns) {
+            field.isAccessible = true
+            val pattern = (field.get(null) as Regex).pattern
+            var escaped = false
+            var inClass = false
+            for (char in pattern) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\' -> escaped = true
+                    char == '[' -> inClass = true
+                    char == ']' && inClass -> inClass = false
+                    !inClass && char in "{}]" -> fail("Unescaped $char in " + field.name + ": " + pattern)
+                }
+            }
+        }
+    }
+
+    @Test fun adjacentCssBlocksAndNestedMediaRulesKeepTheirBoundaries() {
+        val css = "@media screen { p { color: red } body { writing-mode: vertical-rl } }"
+        val source = chapter.copy(html = "<style>$css</style><body>文</body>")
+        assertEquals(true, nativeWritingDirection("ltr", listOf(source)) { _, _ -> null })
+    }
+
     @Test fun packageSpinePreservesTheUnspecifiedCase() {
         val meta = folder.newFolder("META-INF")
         File(meta, "container.xml").writeText("""<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>""")
