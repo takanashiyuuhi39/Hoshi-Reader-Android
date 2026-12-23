@@ -103,6 +103,12 @@ jobs:
         run: |
           set -euo pipefail
           apk="Hoshi-Yomi-$TAG-debug.apk"
+          # Existing tags already identify the commit. Do not request tag creation
+          # on a historical commit when retrying from a newer workflow.
+          target=(--verify-tag)
+          if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
+            target=(--target "$SOURCE_SHA")
+          fi
           gh release create "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-            --target "$SOURCE_SHA" --title "Hoshi Yomi $TAG" \
+            "${target[@]}" --title "Hoshi Yomi $TAG" \
             --notes "Fixed-signature debug build. [Usage and corresponding source](https://github.com/$GITHUB_REPOSITORY/blob/$SOURCE_SHA/docs/AUTO_FURIGANA.md) · GPL-3.0"
