@@ -6,7 +6,7 @@ name: Release Hoshi Yomi
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag for the selected commit, e.g. v1.6.0-furigana.1"
+        description: "Existing release tag to retry, or a new tag for the selected commit"
         required: true
         type: string
 
@@ -18,18 +18,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  source:
     if: github.repository == 'takanashiyuuhi39/Hoshi-Reader-Android'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: resolve
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*-furigana[0-9A-Za-z._-]*$ ]]
+          git check-ref-format "refs/tags/$TAG"
+          sha="$GITHUB_SHA"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: source
     # GitHub checks the permission ceiling even for the skipped publish-preview job.
     # The called workflow still restricts test-and-lint to contents: read.
     permissions:
       contents: write
     uses: ./.github/workflows/android-ci.yml
+    with:
+      source_sha: ${{ needs.source.outputs.sha }}
     secrets:
       ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
 
   publish:
-    needs: build
+    needs: [source, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -46,19 +72,25 @@ jobs:
         working-directory: dist
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*-furigana[0-9A-Za-z._-]*$ ]]
-          git check-ref-format "refs/tags/$TAG"
           if git show-ref --verify --quiet "refs/tags/$TAG"; then
-            [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" == "$GITHUB_SHA" ]]
+            [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" == "$SOURCE_SHA" ]]
+          else
+            [[ "$SOURCE_SHA" == "$GITHUB_SHA" ]]
           fi
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs app-debug.apk > cert.txt
-          grep -Fxq 'Signer #1 certificate SHA-256 digest: ccf4c66ad0825aedab442b727babf934409a9424d9d7a9524d75956129484f0d' cert.txt
+          fingerprint=$(
+            "$tools/apksigner" verify --print-certs --print-certs-pem app-debug.apk \
+              | openssl x509 -outform DER | sha256sum | cut -d ' ' -f 1
+          )
+          echo "Release certificate SHA-256: $fingerprint"
+          [[ "$fingerprint" == ccf4c66ad0825aedab442b727babf934409a9424d9d7a9524d75956129484f0d ]]
           "$tools/aapt" dump badging app-debug.apk > badging.txt
-          grep -q "^package: name='moe.antimony.hoshi.debug'" badging.txt
-          grep -Fxq "application-label:'Hoshi Yomi'" badging.txt
+          grep -E '^package:|^application-label:|^application:' badging.txt
+          grep -q "^package: name='moe\.antimony\.hoshi\.debug'" badging.txt
+          grep -Eq "^application(-label:|: label=)'Hoshi Yomi'([[:space:]]|$)" badging.txt
           apk="Hoshi-Yomi-$TAG-debug.apk"
           mv app-debug.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
@@ -66,10 +98,11 @@ jobs:
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           apk="Hoshi-Yomi-$TAG-debug.apk"
           gh release create "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "Hoshi Yomi $TAG" \
-            --notes "Fixed-signature debug build. [Usage and corresponding source](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/AUTO_FURIGANA.md) · GPL-3.0"
+            --target "$SOURCE_SHA" --title "Hoshi Yomi $TAG" \
+            --notes "Fixed-signature debug build. [Usage and corresponding source](https://github.com/$GITHUB_REPOSITORY/blob/$SOURCE_SHA/docs/AUTO_FURIGANA.md) · GPL-3.0"
