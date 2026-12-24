@@ -835,6 +835,10 @@ and copying an asset snapshot creates independent template caches.
 - `ReaderContentStyles` owns root viewport sizing in both modes, clearing
   publisher `max-width`/`max-height` on `html` and `body` while retaining
   descendant size limits and the continuous body's reader-configured insets.
+- Reader route loading warms the immutable book’s lazy `EpubLanguageDetector` result on IO.
+  Body text takes precedence over OPF language. Unknown results follow global settings.
+  `resolveEffectiveReaderSettings` applies explicit book choices first. Both renderers
+  and page counts consume that flag independently of the dictionary profile.
 - For Japanese paginated and paragraph reading, optional automatic furigana
   runs in the chapter resource interceptor before WebView builds text indexes.
   `features/reader/furigana` normalizes counters and fills missing kanji number

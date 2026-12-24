@@ -479,6 +479,12 @@
     <string name="furigana_removed">已删除假名修正</string>
     <string name="furigana_override_error">无法处理假名修正</string>
     <string name="reader_auto_furigana">为日文自动生成振假名</string>
+    <string name="reader_furigana_skip_chinese">检测到中文书籍，已自动跳过振假名。</string>
+    <string name="reader_furigana_skip_other">检测到非日语书籍，已自动跳过振假名。</string>
+    <string name="reader_furigana_force_title">开启日语假名标注？</string>
+    <string name="reader_furigana_force_chinese">本书可能为中文书籍。使用日语辞典为汉字注音，读音可能不准确。仍要为本书开启吗？</string>
+    <string name="reader_furigana_force_other">本书可能为非日语书籍。使用日语辞典为汉字注音，读音可能不准确。仍要为本书开启吗？</string>
+    <string name="reader_furigana_force_confirm">仍要开启</string>
     <string name="reader_auto_furigana_color">区分自动假名颜色</string>
     <string name="sudachi_installed_core">已下载 Core</string>
     <string name="sudachi_installed_small">已下载 Small</string>

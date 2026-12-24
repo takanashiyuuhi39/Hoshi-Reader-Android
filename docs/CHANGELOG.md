@@ -5,6 +5,10 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic furigana skips books detected as non-Japanese. To enable Japanese readings for one of these books, turn on furigana in its book-only appearance settings and confirm.
+
 ## [v1.6.0-furigana.2] - 2026-12-23
 
 ### Added

@@ -35,6 +35,10 @@ data class EpubBook(
     internal val packedExtractionKey: String? = null,
     val nativeVerticalWriting: Boolean? = null,
 ) {
+    // Warmed on the route IO dispatcher, never during import or chapter navigation.
+    internal val textLanguage by lazy {
+        optionalEpubProbe { detectEpubLanguage(this) } ?: EpubTextLanguage.Unknown
+    }
     internal val imageReferenceCounts: Map<String, Int> by lazy { countImageReferences() }
     // Directory boundaries belong to this immutable book snapshot, not a page or timer tick.
     internal val tocChapterStarts: List<Int> by lazy { buildTocChapterStarts() }
@@ -392,7 +396,9 @@ private fun String.resolveManifestHref(href: String): String {
 
 // Keep this boundary outside EpubWritingDirectionKt: even its class initializer
 // may fail before entering nativeWritingDirection on a different Android runtime.
-internal fun optionalEpubDirection(detect: () -> Boolean?): Boolean? = try {
+internal fun optionalEpubDirection(detect: () -> Boolean?): Boolean? = optionalEpubProbe(detect)
+
+internal fun <T> optionalEpubProbe(detect: () -> T?): T? = try {
     detect()
 } catch (cancelled: java.util.concurrent.CancellationException) {
     throw cancelled
@@ -463,7 +469,7 @@ private fun String.normalizeResourceHref(): String =
         .substringBefore('#')
         .substringBefore('?')
 
-private fun String.isHtmlMediaType(): Boolean =
+internal fun String.isHtmlMediaType(): Boolean =
     equals("application/xhtml+xml", ignoreCase = true) ||
         equals("text/html", ignoreCase = true) ||
         endsWith("+html", ignoreCase = true)

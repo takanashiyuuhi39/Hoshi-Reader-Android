@@ -47,7 +47,7 @@ internal class ReaderRouteStateHolder(
             ReaderRouteLoadState.Ready(
                 entry = refreshed,
                 bookRoot = entry.root,
-                book = displayBook.copy(title = refreshed.displayTitle),
+                book = displayBook.copy(title = refreshed.displayTitle).also { it.textLanguage },
                 bookCoverFile = bookCoverFile,
                 bookmark = bookmark,
             )

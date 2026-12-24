@@ -106,7 +106,7 @@ internal fun readerPageCountKey(
     renderer: String?,
     systemVersion: String,
 ): String {
-    val version = if (geometry.autoFuriganaEnabled && contentLanguage.id == ContentLanguageProfile.JapaneseLanguageId) {
+    val version = if (geometry.autoFuriganaEnabled) {
         "reader-pages-v8:${ChapterFuriganaCache.version(geometry.sudachiFingerprint, geometry.overrideFingerprint)}"
     } else "reader-pages-v6"
     return pageCountDigest(listOf(version, content, geometry, cssSize, density,

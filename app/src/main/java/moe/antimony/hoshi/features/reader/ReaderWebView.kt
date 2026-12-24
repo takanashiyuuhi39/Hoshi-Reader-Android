@@ -168,8 +168,8 @@ fun ReaderWebView(
         return
     }
     val bookStyle = appearance.books[bookId] ?: BookAppearanceOverride()
-    val resolvedSettings = remember(readerSettings, book.nativeVerticalWriting, bookStyle) {
-        resolveEffectiveReaderSettings(readerSettings, book.nativeVerticalWriting, bookStyle)
+    val resolvedSettings = remember(readerSettings, book.nativeVerticalWriting, bookStyle, book.textLanguage) {
+        resolveEffectiveReaderSettings(readerSettings, book.nativeVerticalWriting, bookStyle, book.textLanguage)
     }
     val profileState by appContainer.profileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -293,8 +293,7 @@ fun ReaderWebView(
             ttsLookupPause.clear()
         }
     }
-    val autoEnabled = resolvedSettings.autoFuriganaEnabled &&
-        contentLanguageProfile == ContentLanguageProfile.Japanese
+    val autoEnabled = resolvedSettings.autoFuriganaEnabled
     val correctionLabel = if (autoEnabled) stringResource(R.string.furigana_correct) else null
     var correction by remember(book) { mutableStateOf<Pair<String, FuriganaAnchor?>?>(null) }
     val matcher = if (autoEnabled) {
@@ -338,9 +337,7 @@ fun ReaderWebView(
         }
     }
     val effectiveSettings = stateHolder.effectiveSettings
-    val autoFurigana = if (effectiveSettings.autoFuriganaEnabled &&
-        contentLanguageProfile == ContentLanguageProfile.Japanese
-    ) {
+    val autoFurigana = if (effectiveSettings.autoFuriganaEnabled) {
         remember(book, appContainer, effectiveSettings.sudachiFingerprint, effectiveSettings.overrideFingerprint) {
             AutoFuriganaEngine.create(
                 appContainer.kuromoji, sudachi?.manager, effectiveSettings.sudachiFingerprint, stateHolder.overrides,
@@ -2653,6 +2650,7 @@ fun ReaderWebView(
                 settings = readerSettings,
                 bookAppearance = appearance,
                 nativeVertical = book.nativeVerticalWriting,
+                textLanguage = book.textLanguage,
                 onBookChange = { change -> appearanceRepository.update(bookId, change) },
                 onResetBook = { appearanceRepository.clear(bookId) },
                 onGlobalTheme = {

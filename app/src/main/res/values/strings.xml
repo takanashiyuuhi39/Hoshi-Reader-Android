@@ -492,6 +492,12 @@
     <string name="furigana_removed">Correction deleted</string>
     <string name="furigana_override_error">Could not process furigana corrections</string>
     <string name="reader_auto_furigana">Generate furigana for Japanese text</string>
+    <string name="reader_furigana_skip_chinese">This book appears to be in Chinese. Automatic furigana is off.</string>
+    <string name="reader_furigana_skip_other">This book appears to be in a language other than Japanese. Automatic furigana is off.</string>
+    <string name="reader_furigana_force_title">Enable Japanese furigana?</string>
+    <string name="reader_furigana_force_chinese">This book appears to be in Chinese. Japanese dictionary readings for Chinese characters may be inaccurate. Enable furigana for this book anyway?</string>
+    <string name="reader_furigana_force_other">This book appears to be in a language other than Japanese. Japanese dictionary readings for kanji may be inaccurate. Enable furigana for this book anyway?</string>
+    <string name="reader_furigana_force_confirm">Enable anyway</string>
     <string name="reader_auto_furigana_color">Distinguish automatic furigana by color</string>
     <string name="sudachi_installed_core">Core downloaded</string>
     <string name="sudachi_installed_small">Small downloaded</string>

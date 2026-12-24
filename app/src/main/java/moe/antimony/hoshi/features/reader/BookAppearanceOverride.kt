@@ -1,5 +1,6 @@
 package moe.antimony.hoshi.features.reader
 
+import moe.antimony.hoshi.epub.EpubTextLanguage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
@@ -126,10 +127,23 @@ internal data class BookAppearanceOverride(
     )
 }
 
+// A pending request never mutates either settings store. Only confirmation commits it.
+internal fun requestAutoFurigana(
+    bookOnly: Boolean,
+    language: EpubTextLanguage,
+    enable: Boolean,
+    commit: (Boolean) -> Unit,
+): Boolean {
+    if (bookOnly && language.skipFurigana && enable) return true
+    commit(enable)
+    return false
+}
+
 internal fun resolveEffectiveReaderSettings(
     global: ReaderSettings,
     nativeVertical: Boolean?,
     overrides: BookAppearanceOverride,
+    textLanguage: EpubTextLanguage = EpubTextLanguage.Unknown,
 ): ReaderSettings = with(overrides) {
     val family = font?.family
     val variant = font?.variant
@@ -146,7 +160,7 @@ internal fun resolveEffectiveReaderSettings(
         } else global.fontVariantSelections,
         verticalWriting = verticalWriting ?: nativeVertical ?: global.verticalWriting,
         fontSize = fontSize ?: global.fontSize,
-        autoFuriganaEnabled = autoFuriganaEnabled ?: global.autoFuriganaEnabled,
+        autoFuriganaEnabled = autoFuriganaEnabled ?: (global.autoFuriganaEnabled && !textLanguage.skipFurigana),
         forceKuromoji = forceKuromoji ?: global.forceKuromoji,
         distinguishAutoFurigana = distinguishAutoFurigana ?: global.distinguishAutoFurigana,
         furiganaMode = furiganaMode ?: global.furiganaMode,

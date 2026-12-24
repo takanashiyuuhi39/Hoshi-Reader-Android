@@ -63,6 +63,7 @@ import moe.antimony.hoshi.features.settings.combineSettingsLoadStates
 import moe.antimony.hoshi.importing.FileImportContent
 import moe.antimony.hoshi.importing.ImportFileType
 import moe.antimony.hoshi.ui.ErrorDetailsText
+import moe.antimony.hoshi.epub.EpubTextLanguage
 import moe.antimony.hoshi.ui.HoshiAlertDialog as AlertDialog
 import moe.antimony.hoshi.ui.HoshiBlockingProgressOverlay
 import moe.antimony.hoshi.ui.asString
@@ -130,6 +131,7 @@ internal fun ReaderAppearanceSheet(
     viewModel: ReaderAppearanceViewModel = hiltViewModel(),
     bookAppearance: BookAppearanceState? = null,
     nativeVertical: Boolean? = null,
+    textLanguage: EpubTextLanguage = EpubTextLanguage.Unknown,
     onBookChange: ((BookAppearanceOverride) -> BookAppearanceOverride) -> Unit = {},
     onResetBook: () -> Unit = {},
     onGlobalTheme: (() -> Unit)? = null,
@@ -137,10 +139,10 @@ internal fun ReaderAppearanceSheet(
     val scoped = bookId != null && bookAppearance != null
     var bookOnly by remember(bookId) { mutableStateOf(scoped) }
     val style = bookId?.let { bookAppearance?.books?.get(it) } ?: BookAppearanceOverride()
-    val editingSettings = if (bookOnly) resolveEffectiveReaderSettings(settings, nativeVertical, style) else settings
+    val editingSettings = if (bookOnly) resolveEffectiveReaderSettings(settings, nativeVertical, style, textLanguage) else settings
     val edit: ((ReaderSettings) -> ReaderSettings) -> Unit = if (!bookOnly) onSettingsChange else { transform ->
         onBookChange { latest ->
-            val before = resolveEffectiveReaderSettings(settings, nativeVertical, latest)
+            val before = resolveEffectiveReaderSettings(settings, nativeVertical, latest, textLanguage)
             latest.edited(before, transform(before))
         }
     }
@@ -191,6 +193,7 @@ internal fun ReaderAppearanceSheet(
                 settings = editingSettings,
                 bookId = bookId,
                 bookStyle = style.takeIf { bookOnly },
+                textLanguage = textLanguage,
                 onBookTheme = { theme -> onBookChange { it.copy(theme = theme) } },
                 onGlobalTheme = onGlobalTheme.takeIf { scoped && !bookOnly },
                 progressDisplay = progressDisplay,
@@ -216,6 +219,45 @@ internal fun ReaderAppearanceSheet(
 }
 
 @Composable
+private fun AutoFuriganaSwitch(
+    bookId: String?,
+    style: BookAppearanceOverride?,
+    language: EpubTextLanguage,
+    checked: Boolean,
+    commit: (Boolean) -> Unit,
+) {
+    val bookOnly = style != null
+    var pending by remember(bookId, bookOnly, language, checked) { mutableStateOf(false) }
+    val chinese = language == EpubTextLanguage.Chinese
+    SettingsSwitchRow(
+        label = stringResource(R.string.reader_auto_furigana),
+        checked = checked,
+        supportingText = if (bookOnly && style?.autoFuriganaEnabled == null && language.skipFurigana) {
+            stringResource(if (chinese) R.string.reader_furigana_skip_chinese else R.string.reader_furigana_skip_other)
+        } else null,
+        onCheckedChange = { pending = requestAutoFurigana(bookOnly, language, it, commit) },
+    )
+    if (pending) {
+        AlertDialog(
+            onDismissRequest = { pending = false },
+            title = { Text(stringResource(R.string.reader_furigana_force_title)) },
+            text = {
+                Text(stringResource(if (chinese) R.string.reader_furigana_force_chinese else R.string.reader_furigana_force_other))
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = false
+                    commit(true)
+                }) { Text(stringResource(R.string.reader_furigana_force_confirm)) }
+            },
+        )
+    }
+}
+
+@Composable
 private fun bookThemeLabel(theme: ReaderTheme?) = stringResource(
     when (theme) {
         ReaderTheme.Light -> R.string.reader_appearance_theme_light
@@ -231,6 +273,7 @@ private fun ReaderAppearanceContent(
     modifier: Modifier = Modifier,
     bookId: String? = null,
     bookStyle: BookAppearanceOverride? = null,
+    textLanguage: EpubTextLanguage = EpubTextLanguage.Unknown,
     onBookTheme: (ReaderTheme?) -> Unit = {},
     onGlobalTheme: (() -> Unit)? = null,
     progressDisplay: ReaderProgressDisplay = ReaderProgressDisplay.characters(),
@@ -323,11 +366,9 @@ private fun ReaderAppearanceContent(
                                 onSettingsChange { current -> current.copy(verticalWriting = index == 0) }
                             },
                         )
-                        SettingsSwitchRow(
-                            label = stringResource(R.string.reader_auto_furigana),
-                            checked = settings.autoFuriganaEnabled,
-                            onCheckedChange = { checked -> onSettingsChange { it.copy(autoFuriganaEnabled = checked) } },
-                        )
+                        AutoFuriganaSwitch(bookId, bookStyle, textLanguage, settings.autoFuriganaEnabled) { checked ->
+                            onSettingsChange { it.copy(autoFuriganaEnabled = checked) }
+                        }
                         if (settings.autoFuriganaEnabled) {
                             SettingsSwitchRow(
                                 label = stringResource(R.string.reader_auto_furigana_color),

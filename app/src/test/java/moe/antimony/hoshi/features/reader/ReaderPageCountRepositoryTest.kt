@@ -32,7 +32,7 @@ class ReaderPageCountRepositoryTest {
         assertNull(repository.load("book", currentKey, book))
     }
 
-    @Test fun oldWholeStemPagesAreInvalidatedOnlyForAutomaticJapaneseReadings() {
+    @Test fun effectiveAutomaticReadingsInvalidateOldPagesInEveryProfile() {
         val font = ReaderFontRenderSpec("family", "regular", "Family", "Family", 400, false)
         val size = IntSize(384, 801)
         for (language in listOf(ContentLanguageProfile.Japanese, ContentLanguageProfile.Chinese)) {
@@ -42,7 +42,7 @@ class ReaderPageCountRepositoryTest {
                     font.copy(revision = 0), "font-bytes", language.id, "webview", "system").joinToString("\n"))
                 val current = readerPageCountKey("content", geometry, size, 3f, font,
                     "font-bytes", language, "webview", "system")
-                assertEquals(enabled && language == ContentLanguageProfile.Japanese, legacy != current)
+                assertEquals(enabled, legacy != current)
             }
         }
     }

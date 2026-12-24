@@ -20,6 +20,24 @@ class EpubBookParserTest {
     }
 
     @Test
+    fun readerLanguageUsesSpineBeforeOpfOnFreshAndCachedOpens() {
+        val parser = parser()
+        for ((tag, body, expected) in listOf(
+            Triple("ja", "这是中文正文".repeat(100), EpubTextLanguage.Chinese),
+            Triple("en", "日本語の本を読む".repeat(100), EpubTextLanguage.Japanese),
+            Triple("zh-TW", "短文", EpubTextLanguage.Chinese),
+        )) {
+            val root = tempFolder.newFolder()
+            writeMinimalExtractedEpub(root, language = tag, firstChapterHtml = "<html><body>$body</body></html>")
+            val first = parser.parseExtracted(root)
+            assertEquals(expected, first.textLanguage)
+            val cached = parser.parseExtracted(root, cachedBookInfo = first.bookInfo)
+            assertTrue(cached.chapters.all { it.html.isEmpty() })
+            assertEquals(expected, cached.textLanguage)
+        }
+    }
+
+    @Test
     fun parsesExtractedEpubUsingContainerManifestAndSpineLikePoc() {
         val root = tempFolder.newFolder("book")
         writeExtractedEpub(root)
